@@ -3,13 +3,17 @@
 O painel do Hades como app nativo em Rust, com [gpui](https://www.gpui.rs) e o Hades-UI. Lê os mesmos arquivos que o
 painel web e não depende dele estar no ar.
 
-**Estado:** a fase 5 está entregue. O app tem a casca com o trilho em grupos, a barra de estado e a paleta Ctrl K, e
-todas as páginas do painel web: Visão geral, Configurações, Onboarding, Documentação, Loop, Orquestração, Revisões,
-Fila de gates, Consumo, Herdr, Execuções, Logs, Notificações, Plugins, Extensões, Qualidade, Branch e PRs, e o Argos. As
-ferramentas linkadas no binário (Moirai, Thanatos, Caronte, Cerberus e Minos) abrem dentro da janela, cada uma no seu
-grupo do trilho.
+**Estado:** todas as páginas e ações do painel web são nativas, menos o Argos. O app tem a casca com o trilho em
+grupos, a barra de estado, a paleta Ctrl K (páginas, ações, Subir e Atualizar o Hades, tour da página e comandos do
+plugin), as folhas de execução com log ao vivo e o tour guiado de cada página, com dados de exemplo onde a página
+pode estar vazia. As páginas: Visão geral, Branch e PRs, Loop, Orquestração, Revisões, Fila de gates, Consumo, Claude
+(chat e modo terminal), Herdr (terminais interativos e agentes), Execuções, Logs, Notificações, Acesso remoto,
+Plugins, Extensões, Qualidade, Configurações, Onboarding e Documentação. As ferramentas linkadas no binário (Moirai,
+Thanatos, Caronte, Cerberus e Minos) abrem dentro da janela, cada uma no seu grupo do trilho; o Argos abre como
+processo à parte (`argos-app`).
 
-Fica só no painel web: o chat com o Claude, o acesso remoto pelo túnel, a página de um plugin e o terminal do Herdr.
+Fica só no painel web: o desenho das páginas e diálogos de plugin (scripts React do `panel/ui` do plugin; o app mostra
+os dados das rotas e as ações do plugin e abre a página no web) e o download direto do APK do widget pelo navegador.
 
 ## Crates
 
@@ -19,6 +23,11 @@ Fica só no painel web: o chat com o Claude, o acesso remoto pelo túnel, a pág
 | `hades-panel-cli` | Binário `hades-panel`. `hades-panel dump <rota>` imprime o JSON de uma rota, como o `hades panel dump` da skill. |
 | `hades-panel-app` | A janela gpui. |
 
+Dependências além do `hades-core`, do Hades-UI e do gpui: no core, `minos-core` (página do plano na Orquestração),
+`moirai-core` (cartões do Consumo), `qrcode` (QR do tópico do ntfy), `sha2` e `getrandom` (chave de acesso e token do
+widget); no app, `portable-pty` e `vt100` (os terminais do Herdr e o modo terminal do Claude) e as ferramentas linkadas
+(`moirai-app`, `thanatos-app`, `caronte-app`, `cerberus-app`, `minos-app`, cada uma atrás de uma feature).
+
 ## Como rodar
 
 ```bash
@@ -27,8 +36,13 @@ HADES_DATA=/caminho/dos/dados cargo run -p hades-panel-cli -- dump config
 cargo run -p hades-panel-app            # --dark para o tema escuro
 ```
 
-O app aceita flags de abertura: `--tela <página>` (o id da página, como `queue` ou `usage`), `--ferramenta
-<ferramenta>:<tela>` (por exemplo `cerberus:vereditos`), `--detalhe` (abre o primeiro gate da Fila) e `--paleta`.
+O app aceita flags de abertura: `--tela <página>` (o id da página, como `queue` ou `usage`; `herdr?state=blocked`
+abre o Herdr filtrado), `--ferramenta <ferramenta>:<tela>` (por exemplo `cerberus:vereditos`), `--detalhe` (abre o
+primeiro gate da Fila), `--paleta` e `--tour [passo]` (abre o tour da página, no passo dado, contado do 0).
+
+O app lê as mesmas variáveis do painel web, entre elas `HADES_CHAT` (liga a página Claude), `HADES_CONFIRM_HOLD` e
+`HADES_CONFIRM_TYPED` (travas da confirmação) e `HADES_HERDR_BIN`. O progresso dos tours fica em
+`$XDG_STATE_HOME/hades-panel/hades-tour-pages.json`.
 
 No Linux, o app precisa das bibliotecas de `scripts/linux-deps.sh`.
 
