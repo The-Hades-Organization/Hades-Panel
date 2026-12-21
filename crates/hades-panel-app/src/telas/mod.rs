@@ -1,11 +1,15 @@
 //! Telas do painel além da Visão geral: cada uma num módulo com o view-model puro e a view gpui dela.
 
 pub mod ambiente_vm;
+pub mod claude;
+pub mod claude_vm;
 pub mod config;
 pub mod config_vm;
 pub mod consumo;
 pub mod execucoes;
 pub mod fila;
+pub mod herdr;
+pub mod herdr_vm;
 pub mod loop_;
 pub mod orquestracao;
 pub mod orquestracao_vm;
@@ -14,6 +18,8 @@ pub mod revisoes_vm;
 pub mod sistema;
 pub mod sistema_vm;
 mod tela;
+pub mod terminal;
+pub mod terminal_vm;
 mod ui;
 
 pub use tela::{Arquivo, RECARGA, Tela, arquivo_sheet, panel_env, recarga_periodica, tone};

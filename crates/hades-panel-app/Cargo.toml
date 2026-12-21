@@ -21,6 +21,8 @@ hades-ui.workspace = true
 gpui.workspace = true
 gpui_platform.workspace = true
 gpui-component.workspace = true
+portable-pty = "0.9"
+vt100 = "0.18"
 moirai-app = { workspace = true, optional = true }
 thanatos-app = { workspace = true, optional = true }
 caronte-app = { workspace = true, optional = true }

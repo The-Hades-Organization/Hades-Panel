@@ -20,7 +20,8 @@ fn main() {
         ThemeMode::Light
     };
     let abertura = Abertura {
-        pagina: valor_de("--tela"),
+        // `herdr?state=blocked`: a página é o que vem antes do `?`; a tela lê o resto
+        pagina: valor_de("--tela").map(|t| t.split('?').next().unwrap_or_default().to_owned()),
         ferramenta: valor_de("--ferramenta")
             .and_then(|f| f.split_once(':').map(|(a, b)| (a.to_owned(), b.to_owned()))),
         paleta: tem("--paleta"),

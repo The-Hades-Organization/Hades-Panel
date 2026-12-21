@@ -121,6 +121,15 @@ pub const GRUPOS: &[(&str, &[Pagina])] = &[
             Pagina {
                 pronta: true,
                 ..pagina(
+                    "claude",
+                    "Claude",
+                    IconName::MessageSquare,
+                    "Conversa com o Claude Code no clone principal",
+                )
+            },
+            Pagina {
+                pronta: true,
+                ..pagina(
                     "herdr",
                     "Herdr",
                     IconName::TerminalSquare,

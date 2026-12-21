@@ -2,6 +2,7 @@
 
 pub mod ambiente;
 pub mod amostra;
+pub mod chat;
 pub mod config;
 pub mod consumo;
 pub mod docs;
@@ -9,6 +10,8 @@ pub mod env;
 pub mod fila;
 pub mod herdr;
 pub mod jobs;
+pub mod herdr_acoes;
+pub mod herdr_socket;
 pub mod leitura;
 pub mod logs;
 pub mod orquestracao;
