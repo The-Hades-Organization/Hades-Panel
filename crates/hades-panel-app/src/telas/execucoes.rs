@@ -20,6 +20,7 @@ use super::{panel_env, recarga_periodica, tone};
 use crate::casca;
 use crate::job_ao_vivo::JobAoVivo;
 use crate::jobs_vm::{self, JobVm};
+use crate::tours::{self, Ancorar, ancora};
 use crate::vm::Tarefa;
 
 const TITULO: &str = "Execuções";
@@ -199,13 +200,14 @@ impl ExecucoesView {
         );
         if j.rodando() {
             let (id, titulo) = (j.id.clone(), j.titulo.clone());
-            topo = topo.child(
+            topo = topo.child(ancora(
+                "jobs-interromper",
                 Button::new("execucao-parar", "Interromper")
                     .kind(ButtonKind::GhostDestructive)
                     .size(ButtonSize::Xs)
                     .icon(IconName::CircleStop)
                     .on_click(move |_, _, cx| casca::parar_job(id.clone(), titulo.clone(), cx)),
-            );
+            ));
         }
         let id = j.id.clone();
         topo = topo.child(
@@ -217,6 +219,7 @@ impl ExecucoesView {
         Card::new().child(
             div().flex().flex_col().gap(px(8.0)).child(topo).child(
                 div()
+                    .ancora_tour("jobs-fio")
                     .text_size(px(size::BODY))
                     .text_color(p.muted_fg)
                     .child(SharedString::from(j.linha(agora_s))),
@@ -229,7 +232,9 @@ impl Render for ExecucoesView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = palette(cx);
         let larga = f32::from(window.viewport_size().width) >= LARGA;
-        let header = PageHeader::new(TITULO).description(DESCRICAO);
+        let header = PageHeader::new(TITULO)
+            .description(DESCRICAO)
+            .action(tours::botao("jobs", cx));
         let corpo: Vec<AnyElement> = match &self.dados {
             None => vec![EmptyState::new("Lendo…").into_any_element()],
             Some(Err(e)) => vec![
@@ -247,13 +252,20 @@ impl Render for ExecucoesView {
                 let historico = self.historico(l, larga, cx);
                 let mut direita = div().flex().flex_col().gap(px(16.0)).flex_1().min_w_0();
                 if let Some(j) = self.atual().cloned() {
-                    direita = direita.child(self.escolhida(&j, l.agora_s, cx));
+                    direita = direita.child(ancora("jobs-execucao", self.escolhida(&j, l.agora_s, cx)));
                 }
                 if larga && let Some(log) = &self.log {
-                    direita = direita.child(div().h(px(520.0)).flex().child(log.clone()));
+                    direita = direita.child(
+                        div()
+                            .ancora_tour("jobs-log")
+                            .h(px(520.0))
+                            .flex()
+                            .child(log.clone()),
+                    );
                 }
                 vec![
                     div()
+                        .ancora_tour("jobs-estado")
                         .text_size(px(size::META))
                         .text_color(p.muted_fg)
                         .child(SharedString::from(resumo))
@@ -262,17 +274,22 @@ impl Render for ExecucoesView {
                         .flex()
                         .items_start()
                         .gap(px(24.0))
-                        .child(div().w(px(320.0)).flex_none().child(historico))
+                        .child(
+                            div()
+                                .ancora_tour("jobs-historico")
+                                .w(px(320.0))
+                                .flex_none()
+                                .child(historico),
+                        )
                         .child(direita)
                         .into_any_element(),
                 ]
             }
         };
-        div()
-            .relative()
-            .flex_1()
-            .min_w_0()
-            .flex()
-            .child(Page::new("execucoes").header(header).children(corpo))
+        div().relative().flex_1().min_w_0().flex().child(
+            Page::new("execucoes")
+                .header(ancora("tour-jobs", header))
+                .children(corpo),
+        )
     }
 }

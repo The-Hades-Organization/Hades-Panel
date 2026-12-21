@@ -413,6 +413,19 @@ impl Casca {
     }
 
     fn pedir(&mut self, mut p: Pedido, depois: Depois, cx: &mut Context<Self>) {
+        // prévia do tour ligada: nada sai (o `post` do web recusa com `tour_preview`)
+        if crate::tours::previa_ativa(cx) {
+            let erro = crate::tours::RECUSA_PREVIA.to_owned();
+            self.avisar(Aviso::new(Tom::Aviso, erro.clone()), cx);
+            depois(
+                Some(Resultado::Recusada {
+                    erro,
+                    codigo: "tour_preview".into(),
+                }),
+                cx,
+            );
+            return;
+        }
         let c = p.confirmacao.take().or_else(|| {
             let a = self.acoes.iter().find(|a| a.id == p.id)?;
             a.pede_confirmacao(p.op_atual()).then(|| {
