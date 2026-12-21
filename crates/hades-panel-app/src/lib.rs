@@ -157,11 +157,10 @@ impl PanelView {
             return;
         };
         let env = self.env.clone();
-        let com_consumo = self.pagina.id == "usage";
         cx.spawn(async move |this, cx| {
             let r = cx
                 .background_executor()
-                .spawn(async move { service::carregar(env, com_consumo) })
+                .spawn(async move { service::carregar(env, false) })
                 .await;
             let _ = this.update(cx, |v, cx| {
                 if !v.tarefa.concluir(g) {
@@ -320,7 +319,6 @@ impl PanelView {
     }
 
     fn ir(&mut self, pagina: &'static Pagina, cx: &mut Context<Self>) {
-        let releitura = pagina.id == "usage" && self.pagina.id != pagina.id;
         if self.pagina.id != pagina.id {
             casca::limpar_comandos(self.pagina.id, cx);
         }
@@ -330,9 +328,6 @@ impl PanelView {
         }
         self.pagina = pagina;
         self.detalhe = None;
-        if releitura {
-            self.recarregar(cx);
-        }
         self.tela = telas::Tela::abrir(pagina.id, &self.env, cx);
         cx.notify();
     }
@@ -463,10 +458,6 @@ impl PanelView {
                     },
                     cx,
                 )
-            }
-            "usage" => {
-                let e = telas::consumo::Estado::de(d.consumo.as_ref(), &d.limites);
-                telas::consumo::tela(&e, descricao, abrir, cx)
             }
             _ => self.visao_geral(d, cx).into_any_element(),
         }

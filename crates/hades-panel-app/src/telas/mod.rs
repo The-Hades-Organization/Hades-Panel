@@ -4,6 +4,8 @@ pub mod ambiente_vm;
 pub mod config;
 pub mod config_vm;
 pub mod consumo;
+pub mod consumo_cartoes;
+pub mod consumo_view;
 pub mod execucoes;
 pub mod fila;
 pub mod fundo;

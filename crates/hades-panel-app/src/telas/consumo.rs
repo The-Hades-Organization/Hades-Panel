@@ -1,5 +1,6 @@
 //! Tela Consumo (`pages/usage.tsx`): custo por dia contra a linha de base, as janelas do plano, as leituras, por
-//! papel, por dia, as sessões acima do teto e os agentes. Lê `usage` e `limits` do `hades-panel-core`.
+//! papel, por dia, as sessões acima do teto e os agentes. Lê `usage` e `limits` do `hades-panel-core`. A tela com
+//! entidade, as ações (recalcular, linha de base) e os cartões da Moirai e do rtk ficam em `consumo_view`.
 
 use gpui::{
     App, InteractiveElement, IntoElement, ParentElement, SharedString, StatefulInteractiveElement,
@@ -407,7 +408,16 @@ impl Estado {
     }
 }
 
-pub fn tela(e: &Estado, descricao: &str, abrir: AoAbrir, cx: &App) -> gpui::AnyElement {
+/// A página: `acoes` entra ao lado da linha de estado e `extras` (os cartões da Moirai e do rtk) depois de "Por
+/// dia", na ordem do web.
+pub fn tela(
+    e: &Estado,
+    descricao: &str,
+    abrir: AoAbrir,
+    acoes: Option<gpui::AnyElement>,
+    extras: Vec<gpui::AnyElement>,
+    cx: &App,
+) -> gpui::AnyElement {
     let vm = match e {
         Estado::Lendo => {
             return div()
@@ -437,7 +447,16 @@ pub fn tela(e: &Estado, descricao: &str, abrir: AoAbrir, cx: &App) -> gpui::AnyE
         .gap(px(24.0))
         .p(px(24.0))
         .child(PageHeader::new("Consumo").description(descricao.to_owned()))
-        .child(linha_de_estado(&p, &vm.principal, &vm.resto));
+        .child(
+            div()
+                .flex()
+                .flex_wrap()
+                .items_start()
+                .justify_between()
+                .gap(px(16.0))
+                .child(linha_de_estado(&p, &vm.principal, &vm.resto))
+                .children(acoes),
+        );
     if !vm.nota.is_empty() {
         pagina = pagina.child(texto_meta(&p, vm.nota.clone()));
     }
@@ -453,7 +472,8 @@ pub fn tela(e: &Estado, descricao: &str, abrir: AoAbrir, cx: &App) -> gpui::AnyE
                 .children(vm.leituras.iter().map(|l| leitura_el(&p, l))),
         )
         .child(papeis_el(&p, vm))
-        .child(dias_el(&p, &vm.dias));
+        .child(dias_el(&p, &vm.dias))
+        .children(extras);
     if !vm.acima_teto.is_empty() {
         pagina = pagina.child(
             Card::new()
@@ -574,7 +594,7 @@ fn leitura_el(p: &Palette, l: &Leitura) -> impl IntoElement {
         .child(texto_meta(p, l.detalhe.clone()))
 }
 
-fn tabela(
+pub(crate) fn tabela(
     p: &Palette,
     colunas: &[&str],
     linhas: impl Iterator<Item = Vec<String>>,
