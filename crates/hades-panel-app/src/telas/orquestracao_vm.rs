@@ -70,6 +70,44 @@ pub fn quando(iso: &str) -> String {
     format!("{}/{} {}Z", &iso[8..10], &iso[5..7], &iso[11..16])
 }
 
+/// O agente tem terminal para ler (`a.live !== 'fora'`, `orchestration.tsx:145`).
+pub fn tem_terminal(a: &Agente) -> bool {
+    a.vivo != "fora"
+}
+
+/// O que `POST /api/orchestration/publish` devolveu (`Publicar`, `orchestration.tsx:36-75`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Publicacao {
+    /// A página offline foi gerada: o arquivo e o comando que a sessão usa para publicar no Artifact.
+    Gerada { arquivo: String, comando: String },
+    /// Não gerou: a mensagem e os motivos (da guarda do Cerberus, quando barrou).
+    Recusada {
+        mensagem: String,
+        motivos: Vec<String>,
+    },
+}
+
+impl Publicacao {
+    pub fn de(v: &Value) -> Self {
+        if v.get("ok").and_then(Value::as_bool) == Some(true) {
+            return Self::Gerada {
+                arquivo: texto(v, "file"),
+                comando: texto(v, "command"),
+            };
+        }
+        Self::Recusada {
+            mensagem: texto(v, "message"),
+            motivos: textos(v, "reasons"),
+        }
+    }
+}
+
+/// O texto do terminal do agente para o `Sheet` (bloco de código; vazio vira o estado vazio).
+pub fn terminal_md(v: &Value) -> Option<String> {
+    let t = texto(v, "text");
+    (!t.trim().is_empty()).then(|| format!("```\n{}\n```", t.trim_end()))
+}
+
 /// Um agente, como o `AgentCard` (`orchestration.tsx:103`) e a linha de `Encerrados` (`:153`) o mostram.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Agente {

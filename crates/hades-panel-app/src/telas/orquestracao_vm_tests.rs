@@ -117,3 +117,39 @@ fn rotulos_de_arquivo() {
     assert_eq!(rotulo_arquivo("questions"), "Perguntas");
     assert_eq!(rotulo_arquivo("outro"), "outro");
 }
+
+#[test]
+fn publicacao_gerada_ou_recusada() {
+    assert_eq!(
+        Publicacao::de(
+            &json!({"ok": true, "file": "/d/o.html", "command": "hades minos publish orquestracao /p.md"})
+        ),
+        Publicacao::Gerada {
+            arquivo: "/d/o.html".into(),
+            comando: "hades minos publish orquestracao /p.md".into()
+        }
+    );
+    assert_eq!(
+        Publicacao::de(
+            &json!({"ok": false, "message": "A página não foi gerada.", "reasons": ["segredo"]})
+        ),
+        Publicacao::Recusada {
+            mensagem: "A página não foi gerada.".into(),
+            motivos: vec!["segredo".into()]
+        }
+    );
+}
+
+#[test]
+fn terminal_em_bloco_e_quem_tem() {
+    assert_eq!(
+        terminal_md(&json!({"text": "a\nb\n"})).as_deref(),
+        Some("```\na\nb\n```")
+    );
+    assert_eq!(terminal_md(&json!({"text": "  "})), None);
+    let a = Agente::de(&json!({"name": "x", "live": "fora"}));
+    assert!(!tem_terminal(&a));
+    assert!(tem_terminal(&Agente::de(
+        &json!({"name": "x", "live": "idle"})
+    )));
+}
