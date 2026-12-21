@@ -2787,7 +2787,7 @@ dependencies = [
 
 [[package]]
 name = "hades-panel-app"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "caronte-app",
  "cerberus-app",
@@ -2808,7 +2808,7 @@ dependencies = [
 
 [[package]]
 name = "hades-panel-cli"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "hades-core",
  "hades-panel-core",
@@ -2817,7 +2817,7 @@ dependencies = [
 
 [[package]]
 name = "hades-panel-core"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "getrandom 0.3.4",
  "hades-core",
