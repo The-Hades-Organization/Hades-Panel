@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/*"]
 
 [workspace.package]
-version = "0.1.1"
+version = "0.2.0"
 edition = "2024"
 license = "MIT"
 repository = "https://github.com/The-Hades-Organization/Hades-Panel"
@@ -15,15 +15,13 @@ serde_json = { version = "1", features = ["preserve_order"] }
 gpui = { package = "gpui-pre", version = "=0.3.11" }
 gpui_platform = { package = "gpui-pre-platform", version = "=0.3.11", default-features = false, features = ["wayland", "x11"] }
 gpui-component = "=0.9.0"
-# TEMPORÁRIO: a tag v0.2.0 da Moirai ainda não existe e o [patch] não resolve tag ausente. Na integração, trocar os
-# dois por { git = "https://github.com/The-Hades-Organization/Moirai", tag = "v0.2.0" }.
-moirai-app = { path = "/home/hadsonr/Documentos/The-Hades-Organization/Moirai/crates/moirai-app" }
-moirai-core = { path = "/home/hadsonr/Documentos/The-Hades-Organization/Moirai/crates/moirai-core" }
-minos-core = { git = "https://github.com/The-Hades-Organization/Minos", tag = "v0.2.1" }
-thanatos-app = { git = "https://github.com/The-Hades-Organization/Thanatos", tag = "v0.1.1" }
-caronte-app = { git = "https://github.com/The-Hades-Organization/Caronte", tag = "v0.1.1" }
-cerberus-app = { git = "https://github.com/The-Hades-Organization/Cerberus", tag = "v0.2.1" }
-minos-app = { git = "https://github.com/The-Hades-Organization/Minos", tag = "v0.2.1" }
+moirai-app = { git = "https://github.com/The-Hades-Organization/Moirai", tag = "v0.2.0" }
+moirai-core = { git = "https://github.com/The-Hades-Organization/Moirai", tag = "v0.2.0" }
+minos-core = { git = "https://github.com/The-Hades-Organization/Minos", tag = "v0.2.2" }
+thanatos-app = { git = "https://github.com/The-Hades-Organization/Thanatos", tag = "v0.2.0" }
+caronte-app = { git = "https://github.com/The-Hades-Organization/Caronte", tag = "v0.2.0" }
+cerberus-app = { git = "https://github.com/The-Hades-Organization/Cerberus", tag = "v0.3.0" }
+minos-app = { git = "https://github.com/The-Hades-Organization/Minos", tag = "v0.2.2" }
 
 [workspace.lints.rust]
 unsafe_code = "deny"
