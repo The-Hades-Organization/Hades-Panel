@@ -7,12 +7,14 @@ pub mod consumo;
 pub mod docs;
 pub mod env;
 pub mod fila;
+pub mod gestao;
 pub mod herdr;
 pub mod jobs;
 pub mod leitura;
 pub mod logs;
 pub mod orquestracao;
 pub mod qualidade;
+pub mod remoto;
 pub mod revisoes;
 pub mod vivo;
 

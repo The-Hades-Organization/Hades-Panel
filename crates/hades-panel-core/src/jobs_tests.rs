@@ -95,3 +95,87 @@ fn parar_valida_o_id_e_para_a_unit_do_job() {
     assert!(parar(&env, &vivo, "").is_err());
     assert_eq!(vivo.paradas.borrow().len(), 1);
 }
+
+#[test]
+fn shlex_como_o_exec_ts() {
+    assert_eq!(shlex_quote(""), "''");
+    assert_eq!(shlex_quote("a/b-c.d:e=f"), "a/b-c.d:e=f");
+    assert_eq!(shlex_quote("dois nomes"), "'dois nomes'");
+    assert_eq!(shlex_quote("it's"), "'it'\"'\"'s'");
+    assert_eq!(
+        shlex_join(&["bash", "/d/onboard.sh", "run", "passo x"]),
+        "bash /d/onboard.sh run 'passo x'"
+    );
+}
+
+#[test]
+fn id_novo_com_carimbo_e_hex() {
+    assert_eq!(
+        novo_id("20261221-101500", [0x0a, 0xff]),
+        "20261221-101500-0aff"
+    );
+    assert!(id_valido(&novo_id("20261221-101500", [1, 2])));
+}
+
+#[test]
+fn argv_do_systemd_run() {
+    let argv = argv_transiente(
+        "hds-pjob-x",
+        Path::new("/d"),
+        Path::new("/d/logs/panel-jobs/x.log"),
+        &[("HOME".into(), "/h".into())],
+        &["/bin/bash".into(), "-c".into(), "echo".into()],
+    );
+    assert_eq!(
+        argv,
+        [
+            "systemd-run",
+            "--user",
+            "--quiet",
+            "--collect",
+            "--unit=hds-pjob-x",
+            "--working-directory=/d",
+            "-p",
+            "StandardOutput=append:/d/logs/panel-jobs/x.log",
+            "-p",
+            "StandardError=append:/d/logs/panel-jobs/x.log",
+            "-E",
+            "HOME=/h",
+            "/bin/bash",
+            "-c",
+            "echo",
+        ]
+    );
+}
+
+#[test]
+fn ambiente_do_job_leva_a_instancia_e_o_id() {
+    let h = sandbox("jobs-ambiente");
+    let env = panel(&h);
+    let a = ambiente_do_job(&env, "abc", "/usr/bin");
+    let v = |k: &str| a.iter().find(|(x, _)| x == k).map(|(_, v)| v.clone());
+    assert_eq!(v("PATH").as_deref(), Some("/usr/bin"));
+    assert_eq!(v("HADES_PANEL_JOB").as_deref(), Some("abc"));
+    assert_eq!(v("HU").as_deref(), Some("hds"));
+    assert_eq!(
+        v("HADES_DATA"),
+        Some(h.join("data").to_string_lossy().into_owned())
+    );
+}
+
+#[test]
+fn ocupado_pelo_job_exclusivo_rodando() {
+    let h = sandbox("jobs-ocupado");
+    let dir = h.join("data/logs/panel-jobs");
+    write(
+        &dir.join("20261221-100000-aaaa.json"),
+        r#"{"id":"20261221-100000-aaaa","action":"plugins","title":"Plugins: ligar x","cmd":"x","exclusive":true,"started":1}"#,
+    );
+    let env = panel(&h);
+    assert_eq!(ocupado(&env, &Falso::default()), None);
+    let vivo = Falso {
+        ativas: vec![format!("{}-20261221-100000-aaaa", unidade(&env))],
+        ..Falso::default()
+    };
+    assert_eq!(ocupado(&env, &vivo).as_deref(), Some("Plugins: ligar x"));
+}
