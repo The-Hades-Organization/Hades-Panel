@@ -41,6 +41,7 @@ pub enum Tela {
     Execucoes(Entity<super::execucoes::ExecucoesView>),
     Sistema(Entity<super::sistema::SistemaView>),
     Consumo(Entity<super::consumo_view::ConsumoView>),
+    Code(Entity<super::code::CodeView>),
 }
 
 impl Tela {
@@ -55,6 +56,7 @@ impl Tela {
             "config" => Self::Config(cx.new(|cx| super::config::ConfigView::new(env, cx))),
             "jobs" => Self::Execucoes(cx.new(|cx| super::execucoes::ExecucoesView::new(env, cx))),
             "usage" => Self::Consumo(cx.new(|cx| super::consumo_view::ConsumoView::new(env, cx))),
+            "code" => Self::Code(cx.new(|cx| super::code::CodeView::new(env, cx))),
             _ => {
                 let l = super::sistema::Leitura::de(id)?;
                 Self::Sistema(cx.new(|cx| super::sistema::SistemaView::new(env, l, cx)))
@@ -70,6 +72,7 @@ impl Tela {
             Self::Execucoes(e) => e.clone().into_any_element(),
             Self::Sistema(e) => e.clone().into_any_element(),
             Self::Consumo(e) => e.clone().into_any_element(),
+            Self::Code(e) => e.clone().into_any_element(),
         }
     }
 }
