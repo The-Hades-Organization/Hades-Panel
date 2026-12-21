@@ -32,6 +32,7 @@ use super::ui::{linha_de_estado as linha_el, texto_meta};
 use super::visao_geral_vm::ocupado;
 use super::{panel_env, recarga_periodica};
 use crate::casca;
+use crate::tours::{self, Ancorar, ancora};
 use crate::vm::Tarefa;
 
 pub struct CodeView {
@@ -312,7 +313,7 @@ impl CodeView {
             );
         }
         let fios = tranca(b, s);
-        let mut lista = div().flex().flex_col();
+        let mut lista = div().ancora_tour("code-tranca").flex().flex_col();
         for (i, f) in fios.into_iter().enumerate() {
             let alternar = f.numero.map(|n| {
                 let ent = cx.entity();
@@ -445,6 +446,7 @@ impl CodeView {
                 .border_color(p.border)
                 .child(
                     div()
+                        .ancora_tour("code-salvar")
                         .flex()
                         .gap(px(8.0))
                         .child(salvar_atualizar)
@@ -472,6 +474,7 @@ impl CodeView {
             .child(
                 corpo.child(
                     div()
+                        .ancora_tour("code-documentos")
                         .flex()
                         .flex_col()
                         .gap(px(4.0))
@@ -485,8 +488,12 @@ impl CodeView {
 impl Render for CodeView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = palette(cx);
-        let cabeca = PageHeader::new("Branch e PRs")
-            .description("A base do hades/local, as PRs incluídas e os conflitos do rebuild");
+        let cabeca = ancora(
+            "tour-code",
+            PageHeader::new("Branch e PRs")
+                .description("A base do hades/local, as PRs incluídas e os conflitos do rebuild")
+                .action(tours::botao("code", cx)),
+        );
         let (Some(b), Some(s)) = (self.branch.clone(), self.sel.clone()) else {
             let vazio = match &self.erro {
                 Some(e) => EmptyState::new("Sem leitura da branch").hint(e.clone()),
@@ -508,7 +515,7 @@ impl Render for CodeView {
                         div()
                             .flex_1()
                             .min_w(px(420.0))
-                            .child(self.selecao_card(&b, &s, cx)),
+                            .child(ancora("code-selecao", self.selecao_card(&b, &s, cx))),
                     )
                     .child(
                         div()
@@ -516,8 +523,8 @@ impl Render for CodeView {
                             .flex()
                             .flex_col()
                             .gap(px(24.0))
-                            .child(self.local_card(&p, &b, &s, cx))
-                            .child(self.base(&p, &b)),
+                            .child(ancora("code-local", self.local_card(&p, &b, &s, cx)))
+                            .child(ancora("code-base", self.base(&p, &b))),
                     ),
             )
     }

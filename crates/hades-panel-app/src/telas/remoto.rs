@@ -10,6 +10,7 @@ use crate::acoes::Pedido;
 use crate::casca;
 use crate::casca_vm::Aviso;
 use crate::confirmacao::Confirmacao;
+use crate::tours::{self, Ancorar, ancora};
 use crate::vm::{Tarefa, Tom};
 use gpui::{
     AnyElement, ClipboardItem, Context, IntoElement, ParentElement, Render, SharedString, Styled,
@@ -226,10 +227,14 @@ impl RemotoView {
             );
         if let Some(url) = &t.url {
             card = card
-                .child(valor("rm-url", url, "Copiar URL", cx))
+                .child(ancora("remote-url", valor("rm-url", url, "Copiar URL", cx)))
                 .child(acoes_ui::meta(&p, t.dica));
         }
-        let mut acoes = div().flex().flex_wrap().gap(px(8.0));
+        let mut acoes = div()
+            .flex()
+            .flex_wrap()
+            .gap(px(8.0))
+            .ancora_tour("remote-acoes");
         if t.ativo {
             let ent = cx.entity();
             let mut reler = Button::new("rm-reler", "Reler URL")
@@ -287,6 +292,7 @@ impl RemotoView {
             );
         }
         let travas = div()
+            .ancora_tour("remote-travas")
             .flex()
             .flex_col()
             .border_t_1()
@@ -415,6 +421,7 @@ impl RemotoView {
             if r.token_ativo { "ativo" } else { "sem token" },
             if r.token_ativo { Tom::Ok } else { Tom::Parado },
         )))
+        .ancora_tour("remote-token")
         .child(
             div()
                 .text_color(p.muted_fg)
@@ -480,7 +487,8 @@ impl RemotoView {
         token = token.child(botoes);
         // túnel do widget
         let w = &r.widget;
-        let mut tunel = secao("Túnel do widget", Some((w.estado.1, w.estado.0)));
+        let mut tunel = secao("Túnel do widget", Some((w.estado.1, w.estado.0)))
+            .ancora_tour("remote-widget-tunel");
         tunel = match &w.url {
             Some(u) => tunel.child(valor("rm-widget-url", u, "Copiar URL do widget", cx)),
             None => tunel.child(div().text_color(p.muted_fg).child(
@@ -490,11 +498,13 @@ impl RemotoView {
         tunel = tunel.child(acoes_ui::meta(&p, w.nota.clone()));
         // APK
         let a = &l.apk;
-        let mut apk = secao("App do widget", Some((a.estado.1, a.estado.0))).child(
-            div()
-                .text_color(p.muted_fg)
-                .child("Widget Android: baixe e instale direto no celular."),
-        );
+        let mut apk = secao("App do widget", Some((a.estado.1, a.estado.0)))
+            .ancora_tour("remote-apk")
+            .child(
+                div()
+                    .text_color(p.muted_fg)
+                    .child("Widget Android: baixe e instale direto no celular."),
+            );
         if a.existe {
             let mut dl = div().flex().flex_col().gap(px(4.0));
             for (k, v) in &a.linhas {
@@ -556,23 +566,26 @@ impl RemotoView {
             &p,
             "Instalar: permita instalar apps desconhecidos para o app que abre o arquivo e abra o APK. Instala por cima do anterior, mantendo a configuração do widget.",
         ));
-        Card::new()
-            .title("Widget Android")
-            .meta("o celular lê sem abrir o painel")
-            .child(
-                div()
-                    .flex()
-                    .flex_wrap()
-                    .items_start()
-                    .gap(px(24.0))
-                    .pt(px(12.0))
-                    .border_t_1()
-                    .border_color(p.border)
-                    .child(token)
-                    .child(tunel)
-                    .child(apk),
-            )
-            .into_any_element()
+        ancora(
+            "remote-widget",
+            Card::new()
+                .title("Widget Android")
+                .meta("o celular lê sem abrir o painel")
+                .child(
+                    div()
+                        .flex()
+                        .flex_wrap()
+                        .items_start()
+                        .gap(px(24.0))
+                        .pt(px(12.0))
+                        .border_t_1()
+                        .border_color(p.border)
+                        .child(token)
+                        .child(tunel)
+                        .child(apk),
+                ),
+        )
+        .into_any_element()
     }
 }
 
@@ -658,7 +671,12 @@ fn valor(
 impl Render for RemotoView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = palette(cx);
-        let header = PageHeader::new("Acesso remoto").description(DESCRICAO);
+        let header = ancora(
+            "tour-remote",
+            PageHeader::new("Acesso remoto")
+                .description(DESCRICAO)
+                .action(tours::botao("remote", cx)),
+        );
         let corpo: Vec<AnyElement> = match &self.dados {
             None => vec![EmptyState::new("Lendo o acesso remoto…").into_any_element()],
             Some(Err(e)) => vec![
@@ -675,14 +693,30 @@ impl Render for RemotoView {
                 let resto: Vec<String> = l.remoto.resto.iter().map(|x| (*x).to_owned()).collect();
                 let r = l.remoto.clone();
                 vec![
-                    super::ui::linha_de_estado(&p, l.remoto.principal, &resto).into_any_element(),
+                    ancora(
+                        "remote-estado",
+                        super::ui::linha_de_estado(&p, l.remoto.principal, &resto),
+                    )
+                    .into_any_element(),
                     div()
                         .flex()
                         .flex_wrap()
                         .items_start()
                         .gap(px(24.0))
-                        .child(div().flex_1().min_w(px(420.0)).child(self.tunel(&r, cx)))
-                        .child(div().flex_1().min_w(px(340.0)).child(self.chave(&r, cx)))
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w(px(420.0))
+                                .ancora_tour("remote-tunel")
+                                .child(self.tunel(&r, cx)),
+                        )
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w(px(340.0))
+                                .ancora_tour("remote-chave")
+                                .child(self.chave(&r, cx)),
+                        )
                         .into_any_element(),
                 ]
             }

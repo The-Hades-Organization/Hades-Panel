@@ -15,6 +15,7 @@ use hades_ui::tokens::{FONT_MONO, size};
 use super::acoes_ui;
 use super::docs_vm::{self, COM_FILTRO, Indice, Topico};
 use super::panel_env;
+use crate::tours::{self, Ancorar, ancora};
 
 const DESCRICAO: &str = "SKILL.md, referências e changelog";
 
@@ -172,12 +173,13 @@ impl DocsView {
                     })
                     .child(it.titulo.clone())
             });
-            aside = aside.child(
+            aside = aside.child(ancora(
+                "docs-documentos",
                 Card::new()
                     .title("Documentos")
                     .meta(g.itens.len().to_string())
                     .child(self.lista("docs-lista").max_h(px(300.0)).children(itens)),
-            );
+            ));
         }
         let mut topicos = Card::new().title("Neste documento");
         match &self.doc {
@@ -232,7 +234,9 @@ impl DocsView {
             }
             _ => topicos = topicos.child(acoes_ui::meta(&p, "Lendo…")),
         }
-        aside.child(topicos).into_any_element()
+        aside
+            .child(ancora("docs-topicos", topicos))
+            .into_any_element()
     }
 
     fn leitura(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -286,7 +290,9 @@ impl<T: Styled> Selecionado for T {
 impl Render for DocsView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = palette(cx);
-        let mut header = PageHeader::new("Documentação").description(DESCRICAO);
+        let mut header = PageHeader::new("Documentação")
+            .description(DESCRICAO)
+            .action(tours::botao("docs", cx));
         let corpo: AnyElement = match &self.indice {
             None => EmptyState::new("Lendo a documentação…").into_any_element(),
             Some(Err(e)) => EmptyState::new("Não foi possível ler a documentação")
@@ -324,7 +330,7 @@ impl Render for DocsView {
                     .flex()
                     .flex_col()
                     .gap(px(20.0))
-                    .child(grupos)
+                    .child(ancora("docs-grupos", grupos))
                     .child(
                         div()
                             .flex_1()
@@ -332,7 +338,16 @@ impl Render for DocsView {
                             .flex()
                             .gap(px(32.0))
                             .child(self.aside(&i, window, cx))
-                            .child(self.leitura(cx)),
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .min_h_0()
+                                    .flex()
+                                    .flex_col()
+                                    .ancora_tour("docs-leitura")
+                                    .child(self.leitura(cx)),
+                            ),
                     )
                     .into_any_element()
             }
@@ -350,7 +365,7 @@ impl Render for DocsView {
             .pb(px(24.0))
             .bg(p.bg)
             .text_color(p.fg)
-            .child(header)
+            .child(ancora("tour-docs docs-origem", header))
             .child(corpo)
     }
 }

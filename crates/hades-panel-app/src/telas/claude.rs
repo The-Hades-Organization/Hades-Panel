@@ -16,7 +16,7 @@ use hades_core::Env;
 use hades_panel_core::{PanelEnv, chat, config};
 use hades_ui::components::{
     Button, ButtonKind, ButtonSize, Card, Confirm, CopyButton, Dot, EmptyState, MarkdownView,
-    Segmented, Toast,
+    PageHeader, Segmented, Toast,
 };
 use hades_ui::icons::{Icon, IconName};
 use hades_ui::tokens::{FONT_MONO, size};
@@ -25,6 +25,7 @@ use hades_ui::{Palette, Tone, palette};
 use super::claude_vm::{Anexo, Conversa, Item, Sessao, Visao, ha, kb, usd4};
 use super::panel_env;
 use super::terminal::TerminalView;
+use crate::tours::{self, Ancorar, ancora};
 use crate::vm::Tarefa;
 
 /// `loadOv` a cada 4 s.
@@ -839,6 +840,7 @@ impl ClaudeView {
         }
         div()
             .id("transcricao")
+            .ancora_tour("claude-conversa")
             .flex_1()
             .min_h_0()
             .overflow_y_scroll()
@@ -911,6 +913,7 @@ impl ClaudeView {
                 .on_click(move |_, window, cx| envia.update(cx, |v, cx| v.enviar(window, cx)))
         };
         div()
+            .ancora_tour("claude-envio")
             .flex()
             .flex_col()
             .gap(px(8.0))
@@ -1043,6 +1046,7 @@ impl ClaudeView {
         let ocupado = self.ocupado();
         let modo = cx.entity();
         let mut cab = div()
+            .ancora_tour("claude-cabecalho")
             .flex()
             .items_center()
             .gap(px(12.0))
@@ -1075,7 +1079,8 @@ impl ClaudeView {
                         ),
                     )),
             )
-            .child(
+            .child(ancora(
+                "claude-modo",
                 Segmented::new("modo", ["Chat", "Terminal"])
                     .selected(usize::from(self.modo == Modo::Terminal))
                     .on_select(move |i, _, cx| {
@@ -1084,7 +1089,7 @@ impl ClaudeView {
                             cx.notify();
                         });
                     }),
-            );
+            ));
         if self.modo == Modo::Chat
             && let Some(sc) = cur.as_ref().and_then(|s| s.sessao_claude.clone())
         {
@@ -1182,6 +1187,7 @@ fn faixa_el(p: &Palette, icone: IconName, cor: gpui::Hsla, corpo: AnyElement) ->
 
 fn intro(p: &Palette, v: &Visao) -> AnyElement {
     div()
+        .ancora_tour("claude-intro")
         .flex()
         .flex_col()
         .gap(px(12.0))
@@ -1227,12 +1233,13 @@ impl Render for ClaudeView {
                         EmptyState::new("Conversa desligada.")
                             .hint("Ligue em Configurações → Sessão Claude."),
                     )
-                    .child(
+                    .child(ancora(
+                        "claude-ligar",
                         Button::new("ligar", "Ligar a conversa")
                             .primary()
                             .icon(IconName::Power)
                             .on_click(move |_, _, cx| liga.update(cx, |v, cx| v.ligar(cx))),
-                    )
+                    ))
                     .into_any_element()
             }
             Some(Ok(v)) => div()
@@ -1243,6 +1250,7 @@ impl Render for ClaudeView {
                 .p(px(24.0))
                 .child(
                     div()
+                        .ancora_tour("claude-conversas")
                         .w(px(288.0))
                         .flex_none()
                         .flex()
@@ -1261,6 +1269,14 @@ impl Render for ClaudeView {
             .flex()
             .flex_col()
             .text_color(p.fg)
+            .child(
+                div().px(px(24.0)).pt(px(24.0)).child(ancora(
+                    "tour-claude",
+                    PageHeader::new("Claude")
+                        .description("Conversa com o Claude Code no clone principal")
+                        .action(tours::botao("claude", cx)),
+                )),
+            )
             .child(corpo);
         if let Some((tom, titulo, desc)) = &self.aviso {
             let fecha = cx.entity();

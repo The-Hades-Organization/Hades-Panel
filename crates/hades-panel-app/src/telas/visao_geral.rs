@@ -34,6 +34,7 @@ use super::visao_geral_vm::{
 use super::{panel_env, recarga_periodica, tone};
 use crate::acoes::Pedido;
 use crate::casca;
+use crate::tours::{Ancorar, ancora};
 use crate::vm::{Tarefa, Tom};
 
 /// Pedido do `VisaoGeralExtra` ao `PanelView`: ir a uma página (`queue`, `herdr`, `logs`).
@@ -670,7 +671,7 @@ impl Render for VisaoGeralExtra {
         }
         let e = enderecos(&self.snapshot);
         let itens = atencao(&self.snapshot, &e);
-        let coluna = |a: Card, b: Card| {
+        let coluna = |a: gpui::Div, b: gpui::Div| {
             div()
                 .flex_1()
                 .min_w(px(320.0))
@@ -684,30 +685,44 @@ impl Render for VisaoGeralExtra {
             .flex()
             .flex_col()
             .gap(px(16.0))
-            .child(self.ciclo(&p))
+            .child(ancora("overview-estado", self.ciclo(&p)))
             .child(
                 div()
                     .flex()
                     .flex_wrap()
                     .gap(px(16.0))
                     .child(coluna(
-                        self.agora_el(&p, cx),
-                        self.atencao_el(&p, itens, cx),
+                        ancora("overview-agora", self.agora_el(&p, cx)),
+                        ancora("overview-atencao", self.atencao_el(&p, itens, cx)),
                     ))
-                    .child(coluna(self.enderecos_el(&p), self.tunel_el(&p))),
+                    .child(
+                        coluna(
+                            ancora("overview-enderecos", self.enderecos_el(&p)),
+                            div().child(self.tunel_el(&p)),
+                        )
+                        .ancora_tour("overview-ambiente"),
+                    ),
             )
             .child(
                 div()
+                    .ancora_tour("overview-ambiente")
                     .flex()
                     .flex_wrap()
                     .gap(px(16.0))
                     .child(
                         div()
+                            .ancora_tour("overview-diagnostico")
                             .flex_1()
                             .min_w(px(320.0))
                             .child(self.diagnostico_el(&p)),
                     )
-                    .child(div().flex_1().min_w(px(320.0)).child(self.disco_el(&p, cx))),
+                    .child(
+                        div()
+                            .ancora_tour("overview-disco")
+                            .flex_1()
+                            .min_w(px(320.0))
+                            .child(self.disco_el(&p, cx)),
+                    ),
             )
             .into_any_element()
     }

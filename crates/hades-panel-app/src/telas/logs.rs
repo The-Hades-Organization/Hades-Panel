@@ -23,6 +23,7 @@ use super::logs_vm::{self, CATEGORIAS, Categoria, Logs};
 use super::{panel_env, recarga_periodica, tone};
 use crate::acoes::Pedido;
 use crate::casca;
+use crate::tours::{self, Ancorar, ancora};
 use crate::vm::Tarefa;
 
 const DESCRICAO: &str = "Serviços, builds, processos, containers e documentos do ambiente";
@@ -309,12 +310,13 @@ impl LogsView {
             .flex()
             .flex_col()
             .gap(px(16.0))
-            .child(Card::new().child(categorias))
-            .child(
+            .child(ancora("logs-categorias", Card::new().child(categorias)))
+            .child(ancora(
+                "logs-lista",
                 Card::new()
                     .title(c.rotulo())
                     .meta(resumo)
-                    .child(TextField::new(&filtro))
+                    .child(ancora("logs-filtro", TextField::new(&filtro)))
                     .child(
                         div()
                             .id("log-lista")
@@ -324,7 +326,7 @@ impl LogsView {
                             .flex_col()
                             .children(itens),
                     ),
-            )
+            ))
             .into_any_element()
     }
 
@@ -346,7 +348,13 @@ impl LogsView {
             _ => (String::new(), None),
         };
         let alvo = cx.entity();
-        let mut caixa = div().flex_1().min_w_0().flex().flex_col().gap(px(12.0));
+        let mut caixa = div()
+            .flex_1()
+            .min_w_0()
+            .flex()
+            .flex_col()
+            .gap(px(12.0))
+            .ancora_tour("logs-leitor");
         if let Some(Ok(f)) = &self.fontes
             && let Some((frase, subir)) = logs_vm::parado(&f.amostra, &src)
         {
@@ -354,6 +362,7 @@ impl LogsView {
                 .flex()
                 .items_center()
                 .gap(px(12.0))
+                .ancora_tour("logs-subir")
                 .child(acoes_ui::meta(&p, frase));
             if let Some(nome) = subir {
                 linha = linha.child(
@@ -425,7 +434,12 @@ impl<T: Styled> Ativa for T {
 
 impl Render for LogsView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let header = PageHeader::new("Logs").description(DESCRICAO);
+        let header = ancora(
+            "tour-logs",
+            PageHeader::new("Logs")
+                .description(DESCRICAO)
+                .action(tours::botao("logs", cx)),
+        );
         let corpo: AnyElement = match &self.fontes {
             None => EmptyState::new("Lendo os logs…").into_any_element(),
             Some(Err(e)) => EmptyState::new("Sem dados do Hades")

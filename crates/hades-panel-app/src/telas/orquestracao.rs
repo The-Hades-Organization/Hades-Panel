@@ -23,6 +23,7 @@ use super::orquestracao_vm::{
 use super::{Arquivo, arquivo_sheet, panel_env, recarga_periodica, tone};
 use crate::casca;
 use crate::casca_vm::Aviso;
+use crate::tours::{self, Ancorar, ancora};
 use crate::vm::{Tarefa, Tom};
 
 const DESCRICAO: &str =
@@ -124,6 +125,10 @@ impl OrquestracaoView {
     /// "Publicar" (`POST /api/orchestration/publish`): gera a página offline do plano aprovado.
     fn publicar(&mut self, cx: &mut Context<Self>) {
         if self.gerando {
+            return;
+        }
+        if tours::previa_ativa(cx) {
+            casca::avisar(Aviso::new(Tom::Aviso, tours::RECUSA_PREVIA), cx);
             return;
         }
         self.gerando = true;
@@ -322,25 +327,37 @@ impl OrquestracaoView {
                     )
             });
             out.push(
-                Card::new()
-                    .title("Perguntas ao dono")
-                    .meta(crate::vm::plural(perguntas.len(), "aberta", "abertas"))
-                    .child(div().flex().flex_col().gap(px(8.0)).children(linhas))
-                    .into_any_element(),
+                ancora(
+                    "orchestration-perguntas",
+                    Card::new()
+                        .title("Perguntas ao dono")
+                        .meta(crate::vm::plural(perguntas.len(), "aberta", "abertas"))
+                        .child(div().flex().flex_col().gap(px(8.0)).children(linhas)),
+                )
+                .into_any_element(),
             );
         }
-        out.push(self.card_publicar(cx).into_any_element());
+        out.push(ancora("orchestration-publicar", self.card_publicar(cx)).into_any_element());
         if o.ativos.is_empty() {
             out.push(EmptyState::new("Nenhum agente ativo").into_any_element());
         } else {
-            let cards: Vec<Card> = o
+            // o passo "orchestration-agente" aponta para o primeiro cartão, como o web
+            let cards: Vec<AnyElement> = o
                 .ativos
                 .iter()
                 .enumerate()
-                .map(|(i, a)| self.agente(a, i, cx))
+                .map(|(i, a)| {
+                    let c = self.agente(a, i, cx);
+                    if i == 0 {
+                        ancora("orchestration-agente", c).into_any_element()
+                    } else {
+                        c.into_any_element()
+                    }
+                })
                 .collect();
             out.push(
                 div()
+                    .ancora_tour("orchestration-agentes")
                     .flex()
                     .flex_col()
                     .gap(px(12.0))
@@ -367,10 +384,13 @@ impl OrquestracaoView {
                 l.child(texto(&p, c.conferida.clone(), Some(Tom::Parado)))
             });
             out.push(
-                Card::new()
-                    .title("Consolidações")
-                    .child(div().flex().flex_col().gap(px(8.0)).children(linhas))
-                    .into_any_element(),
+                ancora(
+                    "orchestration-consolidacoes",
+                    Card::new()
+                        .title("Consolidações")
+                        .child(div().flex().flex_col().gap(px(8.0)).children(linhas)),
+                )
+                .into_any_element(),
             );
         }
         if !o.decisoes.is_empty() {
@@ -387,10 +407,13 @@ impl OrquestracaoView {
                 l.child(texto(&p, d.meta.clone(), Some(Tom::Parado)))
             });
             out.push(
-                Card::new()
-                    .title("Decisões autônomas")
-                    .child(div().flex().flex_col().gap(px(12.0)).children(linhas))
-                    .into_any_element(),
+                ancora(
+                    "orchestration-decisoes",
+                    Card::new()
+                        .title("Decisões autônomas")
+                        .child(div().flex().flex_col().gap(px(12.0)).children(linhas)),
+                )
+                .into_any_element(),
             );
         }
         if !o.encerrados.is_empty() {
@@ -411,11 +434,14 @@ impl OrquestracaoView {
                     ))
             });
             out.push(
-                Card::new()
-                    .title("Encerrados")
-                    .meta(crate::vm::plural(o.encerrados.len(), "agente", "agentes"))
-                    .child(div().flex().flex_col().gap(px(6.0)).children(linhas))
-                    .into_any_element(),
+                ancora(
+                    "orchestration-encerrados",
+                    Card::new()
+                        .title("Encerrados")
+                        .meta(crate::vm::plural(o.encerrados.len(), "agente", "agentes"))
+                        .child(div().flex().flex_col().gap(px(6.0)).children(linhas)),
+                )
+                .into_any_element(),
             );
         }
         out
@@ -437,8 +463,21 @@ fn texto(p: &Palette, s: impl Into<SharedString>, t: Option<Tom>) -> gpui::Div {
 
 impl Render for OrquestracaoView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let header = PageHeader::new("Orquestração").description(DESCRICAO);
-        let corpo: Vec<AnyElement> = match &self.dados {
+        let header = ancora(
+            "tour-orchestration",
+            PageHeader::new("Orquestração")
+                .description(DESCRICAO)
+                .action(tours::botao("orchestration", cx)),
+        );
+        // a prévia do tour (dados de exemplo no formato de /api/orchestration) no lugar da leitura, enquanto ele roda
+        let previa = tours::previa("orchestration", cx).map(|mut v| {
+            if let Some(o) = v.as_object_mut() {
+                o.entry("available")
+                    .or_insert(serde_json::Value::Bool(true));
+            }
+            Ok(Orquestracao::de(&v))
+        });
+        let corpo: Vec<AnyElement> = match previa.as_ref().or(self.dados.as_ref()) {
             None => vec![EmptyState::new("Lendo a orquestração…").into_any_element()],
             Some(Err(e)) => vec![EmptyState::new("Sem dados do Hades").hint(e.clone()).into_any_element()],
             Some(Ok(o)) if !o.disponivel => vec![

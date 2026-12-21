@@ -24,10 +24,14 @@ use serde_json::Value;
 use super::herdr_vm::{self as hvm, Campo, Filtro, Formulario, Gerencia, HerdrVm, PaneVm};
 use super::terminal::TerminalView;
 use super::{panel_env, recarga_periodica, tone};
+use crate::tours::{self, Ancorar, ancora};
 use crate::vm::Tarefa;
 
 /// Altura do terminal do pane e dos terminais locais.
 const ALTURA_TERMINAL: f32 = 440.0;
+
+/// Prefixo da busca de [`crate::casca::ir`] que abre um shell na pasta, na mesa (o "Abrir terminal" das Execuções).
+pub const SHELL_EM: &str = "shell=";
 
 /// O `?state=blocked&session=x` do `--tela herdr?…` (o link direto da web, `#/herdr?state=blocked`).
 pub fn link_inicial() -> (Filtro, Option<String>) {
@@ -131,6 +135,11 @@ impl HerdrView {
             mesa_ativa: 0,
             historico: None,
         };
+        if let Some(pasta) = crate::casca::tomar_busca("herdr", cx)
+            .and_then(|b| b.strip_prefix(SHELL_EM).map(str::to_owned))
+        {
+            v.abrir_shell(pasta, cx);
+        }
         v.recarregar(cx);
         recarga_periodica(cx, Self::recarregar);
         v
@@ -721,11 +730,17 @@ impl HerdrView {
         };
         let (rotulo, tom) = hvm::estado(&pn.status);
         let mut col = div().flex().flex_col().gap(px(12.0)).min_w_0();
-        let mut topo = div().flex().flex_wrap().items_center().gap(px(8.0)).child(
-            div()
-                .text_size(px(size::SECTION))
-                .child(SharedString::from(pn.rotulo())),
-        );
+        let mut topo = div()
+            .ancora_tour("herdr-terminal")
+            .flex()
+            .flex_wrap()
+            .items_center()
+            .gap(px(8.0))
+            .child(
+                div()
+                    .text_size(px(size::SECTION))
+                    .child(SharedString::from(pn.rotulo())),
+            );
         if !pn.agente.is_empty() && !pn.nome.is_empty() {
             topo = topo.child(
                 div()
@@ -770,6 +785,7 @@ impl HerdrView {
         }
         col = col.child(
             div()
+                .ancora_tour("herdr-terminal")
                 .flex()
                 .flex_col()
                 .gap(px(2.0))
@@ -792,13 +808,16 @@ impl HerdrView {
             .flex()
             .flex_wrap()
             .gap(px(6.0))
-            .child(self.botao(
-                "historico",
-                "Histórico (500 linhas)",
-                IconName::History,
-                ButtonKind::Secondary,
-                cx,
-                |v, _, cx| v.abrir_historico(cx),
+            .child(ancora(
+                "herdr-saida",
+                self.botao(
+                    "historico",
+                    "Histórico (500 linhas)",
+                    IconName::History,
+                    ButtonKind::Secondary,
+                    cx,
+                    |v, _, cx| v.abrir_historico(cx),
+                ),
             ))
             .child(self.botao(
                 "fixar",
@@ -842,6 +861,7 @@ impl HerdrView {
         col = col.child(barra_term);
         if pn.status == "blocked" {
             let mut rapidas = div()
+                .ancora_tour("herdr-teclas")
                 .flex()
                 .flex_wrap()
                 .items_center()
@@ -873,8 +893,12 @@ impl HerdrView {
             }
             col = col.child(rapidas);
         }
-        col = col.child(TextField::new(&c.texto));
-        let mut envio = div().flex().flex_wrap().gap(px(8.0));
+        col = col.child(ancora("herdr-enviar", TextField::new(&c.texto)));
+        let mut envio = div()
+            .ancora_tour("herdr-enviar")
+            .flex()
+            .flex_wrap()
+            .gap(px(8.0));
         if pn.tem_agente() {
             envio = envio.child(self.botao(
                 "prompt",
@@ -894,7 +918,11 @@ impl HerdrView {
             |v, _, cx| v.enviar_texto(false, cx),
         ));
         col = col.child(envio);
-        let mut teclas = div().flex().flex_wrap().gap(px(6.0));
+        let mut teclas = div()
+            .ancora_tour("herdr-teclas")
+            .flex()
+            .flex_wrap()
+            .gap(px(6.0));
         for (i, k) in herdr_acoes::TECLAS_TELA.iter().enumerate() {
             let e = ent.clone();
             let kind = if hvm::tecla_perigosa(k) {
@@ -979,6 +1007,7 @@ impl HerdrView {
         if pn.tem_agente() {
             col = col.child(
                 div()
+                    .ancora_tour("herdr-renomear")
                     .flex()
                     .items_end()
                     .gap(px(8.0))
@@ -1039,7 +1068,8 @@ impl HerdrView {
         let card = Card::new()
             .title("Terminais")
             .meta("rodam aqui no app; fechar encerra o processo")
-            .action(
+            .action(ancora(
+                "herdr-vivas",
                 Button::new("mesa-fechar", "Fechar")
                     .icon(IconName::X)
                     .kind(ButtonKind::GhostDestructive)
@@ -1055,8 +1085,9 @@ impl HerdrView {
                             cx.notify();
                         });
                     }),
-            )
-            .child(
+            ))
+            .child(ancora(
+                "herdr-abas",
                 Segmented::new("mesa-abas", titulos)
                     .selected(ativa)
                     .on_select(move |i, _, cx| {
@@ -1065,9 +1096,10 @@ impl HerdrView {
                             cx.notify();
                         });
                     }),
-            )
+            ))
             .child(
                 div()
+                    .ancora_tour("herdr-mesa")
                     .flex()
                     .flex_col()
                     .h(px(ALTURA_TERMINAL))
@@ -1407,41 +1439,55 @@ impl Render for HerdrView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.garantir_campos(window, cx);
         let p = palette(cx);
-        let header = PageHeader::new("Herdr").description(
-            "Workspaces e agentes do herdr: acompanhe a saída, mande prompt e teclas, gerencie as sessões",
+        let header = ancora(
+            "tour-herdr",
+            PageHeader::new("Herdr")
+                .description(
+                    "Workspaces e agentes do herdr: acompanhe a saída, mande prompt e teclas, gerencie as sessões",
+                )
+                .action(tours::botao("herdr", cx)),
         );
         let mut corpo: Vec<AnyElement> = Vec::new();
         match self.dados.clone() {
             None => corpo.push(EmptyState::new("Lendo o herdr…").into_any_element()),
             Some(Err(e)) => corpo.push(
-                EmptyState::new("herdr não encontrado")
-                    .hint(e)
-                    .into_any_element(),
+                ancora(
+                    "herdr-fora",
+                    EmptyState::new("herdr não encontrado").hint(e),
+                )
+                .into_any_element(),
             ),
             Some(Ok(vm)) => {
                 let (esperam, trabalham) = vm.contagem();
                 let ent = cx.entity();
-                let mut barra = div().flex().flex_wrap().items_end().gap(px(10.0)).child(
-                    Segmented::new(
-                        "herdr-filtro",
-                        [
-                            "Todos".to_owned(),
-                            format!("Esperando você ({esperam})"),
-                            format!("Trabalhando ({trabalham})"),
-                        ],
-                    )
-                    .selected(self.filtro.indice())
-                    .on_select(move |i, _, cx| {
-                        ent.update(cx, |v, cx| {
-                            v.filtro = Filtro::de_indice(i);
-                            cx.notify();
-                        })
-                    }),
-                );
+                corpo.push(resumo(&vm, esperam, trabalham, &p).into_any_element());
+                let mut barra = div()
+                    .flex()
+                    .flex_wrap()
+                    .items_end()
+                    .gap(px(10.0))
+                    .child(ancora(
+                        "herdr-filtros",
+                        Segmented::new(
+                            "herdr-filtro",
+                            [
+                                "Todos".to_owned(),
+                                format!("Esperando você ({esperam})"),
+                                format!("Trabalhando ({trabalham})"),
+                            ],
+                        )
+                        .selected(self.filtro.indice())
+                        .on_select(move |i, _, cx| {
+                            ent.update(cx, |v, cx| {
+                                v.filtro = Filtro::de_indice(i);
+                                cx.notify();
+                            })
+                        }),
+                    ));
                 if vm.sessoes.len() > 1 {
                     let ent = cx.entity();
                     barra = barra.child(
-                        div().w(px(200.0)).child(
+                        div().ancora_tour("herdr-sessoes").w(px(200.0)).child(
                             Select::new(
                                 "herdr-sessao",
                                 vm.sessoes
@@ -1463,12 +1509,18 @@ impl Render for HerdrView {
                     );
                 }
                 if let Some(c) = &self.campos {
-                    barra = barra.child(div().w(px(280.0)).child(TextField::new(&c.busca)));
+                    barra = barra.child(
+                        div()
+                            .ancora_tour("herdr-filtros")
+                            .w(px(280.0))
+                            .child(TextField::new(&c.busca)),
+                    );
                 }
                 let (e1, e2, e3) = (cx.entity(), cx.entity(), cx.entity());
                 barra = barra
                     .child(div().flex_1())
-                    .child(
+                    .child(ancora(
+                        "herdr-sessoes",
                         Button::new("sessoes", "Sessões")
                             .icon(IconName::Server)
                             .size(ButtonSize::Xs)
@@ -1478,7 +1530,7 @@ impl Render for HerdrView {
                                     cx.notify();
                                 })
                             }),
-                    )
+                    ))
                     .child(
                         Button::new("novo-ws", "Novo workspace")
                             .icon(IconName::Plus)
@@ -1509,9 +1561,13 @@ impl Render for HerdrView {
                 corpo.push(barra.into_any_element());
                 if !vm.motivo.is_empty() {
                     corpo.push(
-                        EmptyState::new(SharedString::from(vm.motivo.clone()))
-                            .hint("Suba o servidor com `herdr server` ou abra o cliente do herdr.")
-                            .into_any_element(),
+                        ancora(
+                            "herdr-fora",
+                            EmptyState::new(SharedString::from(vm.motivo.clone())).hint(
+                                "Suba o servidor com `herdr server` ou abra o cliente do herdr.",
+                            ),
+                        )
+                        .into_any_element(),
                     );
                 }
                 let lista = self.arvore(&vm, cx);
@@ -1527,14 +1583,24 @@ impl Render for HerdrView {
                         .gap(px(24.0))
                         .items_start()
                         .child(
-                            div().w(px(320.0)).flex_shrink_0().child(
-                                Card::new()
-                                    .title("Workspaces")
-                                    .meta("atualiza a cada 5 s")
-                                    .child(lista),
-                            ),
+                            div()
+                                .ancora_tour("herdr-workspaces")
+                                .w(px(320.0))
+                                .flex_shrink_0()
+                                .child(
+                                    Card::new()
+                                        .title("Workspaces")
+                                        .meta("atualiza a cada 5 s")
+                                        .child(lista),
+                                ),
                         )
-                        .child(div().flex_1().min_w_0().child(detalhe))
+                        .child(
+                            div()
+                                .ancora_tour("herdr-detalhe")
+                                .flex_1()
+                                .min_w_0()
+                                .child(detalhe),
+                        )
                         .into_any_element(),
                 );
                 if let Some(m) = self.mesa(cx) {
@@ -1552,4 +1618,24 @@ impl Render for HerdrView {
             .child(Page::new("herdr").header(header).children(corpo));
         self.sobreposicoes(raiz, cx)
     }
+}
+
+/// O resumo do topo (`herdr-estado`): quem espera, quem trabalha, agentes, terminais sem agente e a sessão aberta.
+fn resumo(vm: &HerdrVm, esperam: usize, trabalham: usize, p: &hades_ui::Palette) -> gpui::Div {
+    let agentes = vm.panes().filter(|pn| pn.tem_agente()).count();
+    let sem = vm.panes().count() - agentes;
+    let mut partes = vec![
+        format!("{esperam} esperando você"),
+        format!("{trabalham} trabalhando"),
+        crate::vm::plural(agentes, "agente", "agentes"),
+        crate::vm::plural(sem, "terminal sem agente", "terminais sem agente"),
+    ];
+    if !vm.sessao.is_empty() {
+        partes.push(format!("sessão {}", vm.sessao));
+    }
+    div()
+        .ancora_tour("herdr-estado")
+        .text_size(px(size::META))
+        .text_color(p.muted_fg)
+        .child(partes.join(" · "))
 }

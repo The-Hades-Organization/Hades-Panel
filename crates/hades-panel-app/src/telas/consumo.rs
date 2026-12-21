@@ -14,6 +14,7 @@ use serde_json::Value;
 use super::loop_::AoAbrir;
 use super::ui::{Detalhe, linha_de_estado, texto_meta};
 use super::{arr, cauda, dur, ktok, milhar, num, pct1, sim, texto, usd};
+use crate::tours::{self, Ancorar, ancora};
 
 /// `CTX_LIMIT`, `POLL_LIMIT` e `REWRITE_LIMIT` de `usage.tsx:15`.
 const CTX_LIMITE: f64 = 200_000.0;
@@ -446,7 +447,12 @@ pub fn tela(
         .flex_col()
         .gap(px(24.0))
         .p(px(24.0))
-        .child(PageHeader::new("Consumo").description(descricao.to_owned()))
+        .child(ancora(
+            "tour-usage",
+            PageHeader::new("Consumo")
+                .description(descricao.to_owned())
+                .action(tours::botao("usage", cx)),
+        ))
         .child(
             div()
                 .flex()
@@ -454,25 +460,29 @@ pub fn tela(
                 .items_start()
                 .justify_between()
                 .gap(px(16.0))
-                .child(linha_de_estado(&p, &vm.principal, &vm.resto))
-                .children(acoes),
+                .child(ancora(
+                    "usage-resumo",
+                    linha_de_estado(&p, &vm.principal, &vm.resto),
+                ))
+                .children(acoes.map(|a| ancora("usage-acoes", a))),
         );
     if !vm.nota.is_empty() {
         pagina = pagina.child(texto_meta(&p, vm.nota.clone()));
     }
     if let Some(j) = &vm.janelas {
-        pagina = pagina.child(janelas_el(&p, j));
+        pagina = pagina.child(ancora("usage-janelas", janelas_el(&p, j)));
     }
     pagina = pagina
         .child(
             div()
+                .ancora_tour("usage-leituras")
                 .flex()
                 .flex_wrap()
                 .gap(px(12.0))
                 .children(vm.leituras.iter().map(|l| leitura_el(&p, l))),
         )
-        .child(papeis_el(&p, vm))
-        .child(dias_el(&p, &vm.dias))
+        .child(ancora("usage-papel", papeis_el(&p, vm)))
+        .child(ancora("usage-dia", dias_el(&p, &vm.dias)))
         .children(extras);
     if !vm.acima_teto.is_empty() {
         pagina = pagina.child(
@@ -489,7 +499,9 @@ pub fn tela(
                 )),
         );
     }
-    pagina.child(agentes_el(&p, vm, abrir)).into_any_element()
+    pagina
+        .child(ancora("usage-agentes", agentes_el(&p, vm, abrir)))
+        .into_any_element()
 }
 
 fn janelas_el(p: &Palette, j: &[Janela]) -> Card {

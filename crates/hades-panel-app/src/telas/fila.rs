@@ -11,13 +11,14 @@ use hades_ui::components::{
     AreaChart, Button, ButtonKind, ButtonSize, Card, ChartSeries, Dot, EmptyState, Fio, FioState,
     PageHeader, Segmented, StatusBadge,
 };
-use hades_ui::tokens::size;
+use hades_ui::tokens::{FONT_MONO, size};
 use hades_ui::{Palette, Tone, palette};
 use serde_json::Value;
 
 use super::loop_::AoAbrir;
 use super::ui::{Detalhe, linha_de_estado, texto_meta};
 use super::{GB, arr, cauda, decimal_pt, dur, gb, mb, num, plural, sim, texto};
+use crate::tours::{self, Ancorar, ancora};
 
 /// `DONE_SHOWN` de `queue.tsx:9`.
 const CONCLUIDOS: usize = 4;
@@ -119,6 +120,20 @@ pub struct FilaVm {
     pub journal: Vec<Evento>,
     pub fora: Vec<String>,
     pub workers: Vec<(String, bool, String)>,
+    /// `Recent` de `queue.tsx:392`: os resumos de sequência mais novos, até seis.
+    pub sequencias: Vec<Sequencia>,
+    /// `Locks` de `queue.tsx:444`: (nome, com agente, resumo), até oito.
+    pub locks: Vec<(String, bool, String)>,
+}
+
+/// Um resumo de lint → build → teste (`recent` da fila).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Sequencia {
+    pub nome: String,
+    pub meta: String,
+    pub tom: Tone,
+    pub falhas: Vec<String>,
+    pub ultimo: String,
 }
 
 fn host_remoto(state: &str) -> Option<String> {
@@ -442,6 +457,48 @@ impl FilaVm {
                     (texto(&w["target"]), ok, resumo)
                 })
                 .collect(),
+            sequencias: arr(&x["recent"])
+                .iter()
+                .take(6)
+                .map(|r| {
+                    let falhas: Vec<String> = arr(&r["failed"]).iter().map(texto).collect();
+                    let quando = super::seletor_prs_vm::ago(
+                        num(&x["t"])
+                            .zip(num(&r["mtime"]))
+                            .map(|(t, m)| (t - m).max(0.0)),
+                    );
+                    Sequencia {
+                        nome: texto(&r["path"])
+                            .split('/')
+                            .next()
+                            .unwrap_or_default()
+                            .to_owned(),
+                        meta: format!("{} passos · {quando}", texto(&r["steps"])),
+                        tom: if !falhas.is_empty() {
+                            Tone::Bad
+                        } else if sim(&r["done"]) {
+                            Tone::Ok
+                        } else {
+                            Tone::Busy
+                        },
+                        falhas,
+                        ultimo: format!("último: {}", texto(&r["last"])),
+                    }
+                })
+                .collect(),
+            locks: arr(&x["locks"])
+                .iter()
+                .take(8)
+                .map(|l| {
+                    let com = sim(&l["agentPresent"]);
+                    let idade = num(&l["age"])
+                        .filter(|a| *a != 0.0)
+                        .map_or(String::new(), |a| format!(" · {}", dur(Some(a))));
+                    let resumo =
+                        format!("{}{idade}", if com { "com agente" } else { "sem agente" });
+                    (texto(&l["name"]), com, resumo)
+                })
+                .collect(),
         }
     }
 
@@ -553,7 +610,12 @@ pub struct Props<'a> {
 pub fn tela(pr: Props<'_>, cx: &App) -> gpui::AnyElement {
     let p = palette(cx);
     let vm = pr.vm;
-    let cabeca = PageHeader::new("Fila de gates").description(pr.descricao.to_owned());
+    let cabeca = ancora(
+        "tour-queue",
+        PageHeader::new("Fila de gates")
+            .description(pr.descricao.to_owned())
+            .action(tours::botao("queue", cx)),
+    );
     let base = div()
         .id("tela-fila")
         .flex_1()
@@ -578,14 +640,19 @@ pub fn tela(pr: Props<'_>, cx: &App) -> gpui::AnyElement {
                     .map(|(i, g)| cartao_gate(&p, g, i, pr.abrir.clone(), vm)),
             )
         };
-        return base.child(card).into_any_element();
+        return base
+            .child(ancora("queue-sem-amostrador", card))
+            .into_any_element();
     }
     let trocar = pr.trocar_visao.clone();
-    let seletor = Segmented::new("visao-fila", ["Rio", "Lista"])
-        .selected(usize::from(pr.visao == Visao::Lista))
-        .on_select(move |i, _, cx| {
-            trocar(if i == 1 { Visao::Lista } else { Visao::Rio }, cx);
-        });
+    let seletor = ancora(
+        "queue-visao",
+        Segmented::new("visao-fila", ["Rio", "Lista"])
+            .selected(usize::from(pr.visao == Visao::Lista))
+            .on_select(move |i, _, cx| {
+                trocar(if i == 1 { Visao::Lista } else { Visao::Rio }, cx);
+            }),
+    );
     let fila_agora = Card::new()
         .title("Fila agora")
         .description("gate = checagem pesada antes da PR: build, lint, testes")
@@ -594,21 +661,28 @@ pub fn tela(pr: Props<'_>, cx: &App) -> gpui::AnyElement {
             Visao::Rio => rio(&p, vm, pr.abrir.clone()).into_any_element(),
             Visao::Lista => lista(&p, vm, pr.abrir.clone()).into_any_element(),
         });
-    let mut pagina = base.child(linha_estado(&p, vm)).child(fila_agora);
+    let mut pagina = base
+        .child(ancora("queue-estado", linha_estado(&p, vm)))
+        .child(ancora("queue-fila", fila_agora));
     if !vm.workers.is_empty() {
-        pagina = pagina.child(workers(&p, vm));
+        pagina = pagina.child(ancora("queue-workers", workers(&p, vm)));
     }
     pagina = pagina
-        .child(
+        .child(ancora(
+            "queue-memoria",
             Card::new()
                 .title("Memória da máquina")
                 .meta(vm.memoria_resumo.clone())
                 .child(medidor(&p, vm)),
-        )
+        ))
         .child(graficos(&p, pr.historico));
-    pagina = pagina.child(journal(&p, vm, historico_todo(cx)));
+    pagina = pagina.child(ancora(
+        "queue-historico",
+        journal(&p, vm, historico_todo(cx)),
+    ));
     if !vm.fora.is_empty() {
-        pagina = pagina.child(
+        pagina = pagina.child(ancora(
+            "queue-fora",
             Card::new()
                 .title("Fora da fila")
                 .meta(format!(
@@ -623,9 +697,90 @@ pub fn tela(pr: Props<'_>, cx: &App) -> gpui::AnyElement {
                         .text_color(p.bad)
                         .child(f.clone())
                 })),
-        );
+        ));
+    }
+    pagina = pagina.child(ancora("queue-sequencias", sequencias(&p, vm)));
+    if !vm.locks.is_empty() {
+        pagina = pagina.child(ancora("queue-locks", locks(&p, vm)));
     }
     pagina.into_any_element()
+}
+
+/// `Recent` de `queue.tsx:392`.
+fn sequencias(p: &Palette, vm: &FilaVm) -> Card {
+    let card = Card::new()
+        .title("Sequências recentes")
+        .meta("lint → build → teste");
+    if vm.sequencias.is_empty() {
+        return card.child(EmptyState::new("Sem resumos recentes"));
+    }
+    card.children(vm.sequencias.iter().enumerate().map(|(i, r)| {
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(4.0))
+            .py(px(8.0))
+            .border_b_1()
+            .border_color(p.border)
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(8.0))
+                    .child(Dot::new(("sequencia", i), r.tom))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .text_size(px(size::BODY))
+                            .text_color(if r.tom == Tone::Bad { p.bad } else { p.fg })
+                            .child(r.nome.clone()),
+                    )
+                    .child(texto_meta(p, r.meta.clone())),
+            )
+            .children(r.falhas.iter().map(|f| {
+                texto_meta(p, f.clone())
+                    .pl(px(16.0))
+                    .font_family(FONT_MONO)
+                    .text_color(p.bad)
+            }))
+            .child(
+                texto_meta(p, r.ultimo.clone())
+                    .pl(px(16.0))
+                    .font_family(FONT_MONO)
+                    .truncate(),
+            )
+    }))
+}
+
+/// `Locks` de `queue.tsx:444`.
+fn locks(p: &Palette, vm: &FilaVm) -> Card {
+    Card::new()
+        .title("Locks do loop")
+        .meta("entregas e revisões")
+        .children(vm.locks.iter().enumerate().map(|(i, (nome, com, resumo))| {
+            div()
+                .flex()
+                .items_center()
+                .gap(px(8.0))
+                .py(px(8.0))
+                .border_b_1()
+                .border_color(p.border)
+                .child(Dot::new(
+                    ("lock", i),
+                    if *com { Tone::Ok } else { Tone::Neutral },
+                ))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .truncate()
+                        .text_size(px(size::BODY))
+                        .child(nome.clone()),
+                )
+                .child(texto_meta(p, resumo.clone()))
+        }))
 }
 
 fn linha_estado(p: &Palette, vm: &FilaVm) -> impl IntoElement {
@@ -975,9 +1130,12 @@ fn graficos(p: &Palette, h: &HistoricoFila) -> impl IntoElement {
     let card =
         |titulo: &str, meta: &str| Card::new().title(titulo.to_owned()).meta(meta.to_owned());
     if h.len() < 2 {
-        return card(
-            "Última hora",
-            "a tendência aparece a partir da segunda amostra",
+        return ancora(
+            "queue-grafico queue-grafico-memoria",
+            card(
+                "Última hora",
+                "a tendência aparece a partir da segunda amostra",
+            ),
         )
         .into_any_element();
     }
@@ -986,37 +1144,45 @@ fn graficos(p: &Palette, h: &HistoricoFila) -> impl IntoElement {
         .flex_wrap()
         .gap(px(24.0))
         .child(
-            div().flex_1().min_w(px(320.0)).child(
-                card("Gates simultâneos", "última hora").child(
-                    AreaChart::new("grafico-fila", rotulos())
-                        .series(ChartSeries::new("Rodando", h.serie(|p| p.rodando), p.info))
-                        .series(ChartSeries::new(
-                            "Esperando",
-                            h.serie(|p| p.esperando),
-                            p.warn,
-                        ))
-                        .y_fmt(|v| format!("{}", v.round()))
-                        .height(200.0),
+            div()
+                .ancora_tour("queue-grafico")
+                .flex_1()
+                .min_w(px(320.0))
+                .child(
+                    card("Gates simultâneos", "última hora").child(
+                        AreaChart::new("grafico-fila", rotulos())
+                            .series(ChartSeries::new("Rodando", h.serie(|p| p.rodando), p.info))
+                            .series(ChartSeries::new(
+                                "Esperando",
+                                h.serie(|p| p.esperando),
+                                p.warn,
+                            ))
+                            .y_fmt(|v| format!("{}", v.round()))
+                            .height(200.0),
+                    ),
                 ),
-            ),
         )
         .child(
-            div().flex_1().min_w(px(320.0)).child(
-                card("Memória da fila", "GB").child(
-                    AreaChart::new("grafico-memoria", rotulos())
-                        .series(ChartSeries::new(
-                            "Memória dos gates",
-                            h.serie(|p| p.gates_gb),
-                            p.info,
-                        ))
-                        .series(
-                            ChartSeries::new("Livre na máquina", h.serie(|p| p.livre_gb), p.ok)
-                                .no_fill(),
-                        )
-                        .y_fmt(|v| format!("{v:.0}"))
-                        .height(200.0),
+            div()
+                .ancora_tour("queue-grafico-memoria")
+                .flex_1()
+                .min_w(px(320.0))
+                .child(
+                    card("Memória da fila", "GB").child(
+                        AreaChart::new("grafico-memoria", rotulos())
+                            .series(ChartSeries::new(
+                                "Memória dos gates",
+                                h.serie(|p| p.gates_gb),
+                                p.info,
+                            ))
+                            .series(
+                                ChartSeries::new("Livre na máquina", h.serie(|p| p.livre_gb), p.ok)
+                                    .no_fill(),
+                            )
+                            .y_fmt(|v| format!("{v:.0}"))
+                            .height(200.0),
+                    ),
                 ),
-            ),
         )
         .into_any_element()
 }

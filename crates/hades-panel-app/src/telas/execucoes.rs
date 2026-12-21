@@ -209,6 +209,27 @@ impl ExecucoesView {
                     .on_click(move |_, _, cx| casca::parar_job(id.clone(), titulo.clone(), cx)),
             ));
         }
+        // o "Abrir terminal" do web: shell na pasta da execução, na mesa da página Herdr
+        if let Some(pasta) = j
+            .cwd
+            .clone()
+            .filter(|c| c.starts_with('/') && std::path::Path::new(c).is_dir())
+        {
+            topo = topo.child(ancora(
+                "jobs-terminal",
+                Button::new("execucao-terminal", "Abrir terminal")
+                    .kind(ButtonKind::Ghost)
+                    .size(ButtonSize::Xs)
+                    .icon(IconName::SquareTerminal)
+                    .on_click(move |_, _, cx| {
+                        casca::ir(
+                            "herdr",
+                            Some(format!("{}{pasta}", super::herdr::SHELL_EM)),
+                            cx,
+                        )
+                    }),
+            ));
+        }
         let id = j.id.clone();
         topo = topo.child(
             Button::new("execucao-folha", "Abrir na folha")

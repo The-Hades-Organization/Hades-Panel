@@ -28,6 +28,7 @@ use super::{Arquivo, arquivo_sheet, panel_env, recarga_periodica, tone};
 use crate::casca::{self, ComandoPagina};
 use crate::casca_vm::Aviso;
 use crate::confirmacao::Confirmacao;
+use crate::tours::{self, Ancorar, ancora};
 use crate::vm::{Tarefa, Tom, plural};
 
 const DESCRICAO: &str = "Revisões sobre PRs escolhidas; histórico das últimas 20";
@@ -101,7 +102,7 @@ impl RevisoesView {
             return;
         };
         let nums = seletor_prs::selecao(&self.seletor, cx);
-        if nums.is_empty() || self.lancando {
+        if nums.is_empty() || self.lancando || recusa_previa(cx) {
             return;
         }
         let lote = resumo_lote(nums.len(), self.max_paralelo(), self.rodando());
@@ -145,6 +146,9 @@ impl RevisoesView {
 
     /// "Parar o loop": `hades review loop stop` no worktree do ambiente.
     fn parar_loop(&mut self, cx: &mut Context<Self>) {
+        if recusa_previa(cx) {
+            return;
+        }
         let env = self.env.clone();
         let c = Confirmacao::new("Parar o loop de revisão?")
             .detalhe("O loop encerra ao acordar; a revisão em curso termina antes.")
@@ -321,6 +325,15 @@ impl RevisoesView {
     }
 }
 
+/// Durante a prévia do tour as ações da página não saem: avisa e devolve `true`.
+fn recusa_previa(cx: &mut gpui::App) -> bool {
+    let ativa = tours::previa_ativa(cx);
+    if ativa {
+        casca::avisar(Aviso::new(Tom::Aviso, tours::RECUSA_PREVIA), cx);
+    }
+    ativa
+}
+
 fn meta(p: &Palette, s: impl Into<SharedString>, t: Option<Tom>) -> gpui::Div {
     let cor = match t {
         Some(Tom::Aviso) => p.warn,
@@ -366,15 +379,20 @@ fn em_curso(p: &Palette, lista: &[Revisao]) -> Card {
                     .flex()
                     .items_center()
                     .gap(px(12.0))
-                    .child(
-                        meta(
+                    .child({
+                        let fase = meta(
                             p,
                             format!("{} · {} · {}", r.fase, r.como, r.publicacao.0),
                             None,
                         )
                         .flex_1()
-                        .min_w_0(),
-                    )
+                        .min_w_0();
+                        if i == 0 {
+                            fase.ancora_tour("reviews-fase")
+                        } else {
+                            fase
+                        }
+                    })
                     .children(r.job.clone().map(|job| {
                         Button::new(("ver-execucao", i), "Ver a execução")
                             .kind(ButtonKind::Ghost)
@@ -573,8 +591,16 @@ impl RevisoesView {
 impl Render for RevisoesView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = palette(cx);
-        let header = PageHeader::new("Revisões").description(DESCRICAO);
-        let corpo: Vec<AnyElement> = match self.dados.clone() {
+        let header = ancora(
+            "tour-reviews",
+            PageHeader::new("Revisões")
+                .description(DESCRICAO)
+                .action(tours::botao("reviews", cx)),
+        );
+        // a prévia do tour (dados de exemplo no formato de /api/reviews) no lugar da leitura, enquanto ele roda
+        let previa =
+            tours::previa("reviews", cx).map(|v| Ok(Revisoes::de(&v, &serde_json::Value::Null)));
+        let corpo: Vec<AnyElement> = match previa.or_else(|| self.dados.clone()) {
             None => vec![EmptyState::new("Lendo as revisões…").into_any_element()],
             Some(Err(e)) => vec![
                 EmptyState::new("Sem dados do Hades")
@@ -583,19 +609,32 @@ impl Render for RevisoesView {
             ],
             Some(Ok(r)) => {
                 let mut out = vec![meta(&p, r.linha.clone(), None).into_any_element()];
-                let como = self.form.clone().map(|f| self.card_como(&f, cx));
+                let como = Some(self.form.clone().unwrap_or_else(|| r.padrao.clone()))
+                    .map(|f| self.card_como(&f, cx));
                 out.push(
                     div()
                         .flex()
                         .flex_wrap()
                         .items_start()
                         .gap(px(24.0))
-                        .child(div().flex_1().min_w(px(420.0)).child(self.card_prs(cx)))
-                        .children(como.map(|c| div().w(px(360.0)).flex_none().child(c)))
+                        .child(
+                            div()
+                                .ancora_tour("reviews-prs")
+                                .flex_1()
+                                .min_w(px(420.0))
+                                .child(self.card_prs(cx)),
+                        )
+                        .children(como.map(|c| {
+                            div()
+                                .ancora_tour("reviews-como")
+                                .w(px(360.0))
+                                .flex_none()
+                                .child(c)
+                        }))
                         .into_any_element(),
                 );
                 if !r.em_curso.is_empty() {
-                    out.push(em_curso(&p, &r.em_curso).into_any_element());
+                    out.push(ancora("reviews-curso", em_curso(&p, &r.em_curso)).into_any_element());
                 }
                 if let Some(l) = &r.loop_ {
                     let parar = (l.tom != Tom::Parado).then(|| {
@@ -607,7 +646,7 @@ impl Render for RevisoesView {
                             .on_click(move |_, _, cx| ent.update(cx, |v, cx| v.parar_loop(cx)))
                             .into_any_element()
                     });
-                    out.push(loop_card(&p, l, parar).into_any_element());
+                    out.push(ancora("reviews-loop", loop_card(&p, l, parar)).into_any_element());
                 }
                 if r.historico.is_empty() {
                     out.push(
@@ -620,14 +659,24 @@ impl Render for RevisoesView {
                         .historico
                         .iter()
                         .enumerate()
-                        .map(|(i, x)| self.historico(x, i, cx).into_any_element())
+                        .map(|(i, x)| {
+                            let l = self.historico(x, i, cx);
+                            if i == 0 {
+                                ancora("reviews-linha", l).into_any_element()
+                            } else {
+                                l.into_any_element()
+                            }
+                        })
                         .collect();
                     out.push(
-                        Card::new()
-                            .title("Histórico")
-                            .meta(plural(r.historico.len(), "revisão", "revisões"))
-                            .child(div().flex().flex_col().children(linhas))
-                            .into_any_element(),
+                        ancora(
+                            "reviews-historico",
+                            Card::new()
+                                .title("Histórico")
+                                .meta(plural(r.historico.len(), "revisão", "revisões"))
+                                .child(div().flex().flex_col().children(linhas)),
+                        )
+                        .into_any_element(),
                     );
                 }
                 out

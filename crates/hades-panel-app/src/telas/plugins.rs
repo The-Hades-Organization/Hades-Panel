@@ -27,6 +27,7 @@ use super::{panel_env, tone};
 use crate::casca;
 use crate::casca_vm::Aviso;
 use crate::confirmacao::Confirmacao;
+use crate::tours::{self, Ancorar, ancora};
 use crate::vm::{Tarefa, Tom};
 
 const DESCRICAO: &str = "Listar, adicionar, atualizar, ligar e desligar plugins";
@@ -46,6 +47,15 @@ fn ler(env: Env) -> Result<Leitura, String> {
         lista: Lista::de(&v),
         ocupado: jobs::ocupado(&e, &Sistema),
     })
+}
+
+/// Durante a prévia do tour as ações da página não saem: avisa e devolve `true`.
+fn recusa_previa(cx: &mut gpui::App) -> bool {
+    let ativa = tours::previa_ativa(cx);
+    if ativa {
+        casca::avisar(Aviso::new(Tom::Aviso, tours::RECUSA_PREVIA), cx);
+    }
+    ativa
 }
 
 fn rodar(env: Env, p: &Plugin) -> Result<Value, Recusa> {
@@ -187,6 +197,9 @@ impl PluginsView {
     }
 
     fn lancar(&mut self, p: Plugin, titulo: String, cx: &mut Context<Self>) {
+        if recusa_previa(cx) {
+            return;
+        }
         self.lancando = true;
         cx.notify();
         let env = self.env.clone();
@@ -201,6 +214,9 @@ impl PluginsView {
     }
 
     fn alternar(&mut self, nome: String, ligar: bool, cx: &mut Context<Self>) {
+        if recusa_previa(cx) {
+            return;
+        }
         let c = if ligar {
             Confirmacao::new(format!("Ligar {nome}?"))
                 .detalhe(
@@ -231,6 +247,9 @@ impl PluginsView {
     }
 
     fn remover(&mut self, nome: String, cx: &mut Context<Self>) {
+        if recusa_previa(cx) {
+            return;
+        }
         let c = Confirmacao::new(format!("Remover {nome}?"))
             .detalhe("Desliga o plugin (se for o ativo) e apaga o pacote. As configurações salvas ficam.\n\nPacote com mudança local ou commit não publicado é recusado.")
             .rotulo("Remover")
@@ -257,7 +276,7 @@ impl PluginsView {
 
     fn previa_adicionar(&mut self, cx: &mut Context<Self>) {
         let url = acoes_ui::valor(&self.url, cx).trim().to_owned();
-        if url.is_empty() {
+        if url.is_empty() || recusa_previa(cx) {
             return;
         }
         let a = self.adicionar.get_or_insert_with(Adicionar::default);
@@ -314,6 +333,9 @@ impl PluginsView {
     }
 
     fn abrir_atualizar(&mut self, nome: String, cx: &mut Context<Self>) {
+        if recusa_previa(cx) {
+            return;
+        }
         self.atualizar = Some(Atualizar {
             nome: nome.clone(),
             previa: None,
@@ -398,14 +420,24 @@ impl PluginsView {
                 .child(acoes_ui::meta(&pal, e.clone()))
                 .into_any_element();
         }
-        let mut topo = div().flex().items_center().gap(px(12.0)).child(nome);
+        // os passos de um pacote apontam para o primeiro da lista
+        let primeiro = i == 0;
+        let nome = if primeiro {
+            nome.ancora_tour("plugins-pacote")
+        } else {
+            nome
+        };
+        let mut estado = div().flex().items_center().gap(px(12.0));
+        if primeiro {
+            estado = estado.ancora_tour("plugins-estado-pacote");
+        }
         if let Some((palavra, tom)) = &p.estado {
-            topo = topo.child(StatusBadge::new(palavra.clone(), tone(*tom)));
+            estado = estado.child(StatusBadge::new(palavra.clone(), tone(*tom)));
         }
         if p.meu {
             let ent = cx.entity();
             let n = p.nome.clone();
-            topo = topo.child(
+            estado = estado.child(
                 Switch::new(("pk-chave", i), p.ativo)
                     .label(if p.ativo { "Desligar" } else { "Ligar" })
                     .disabled(travado)
@@ -415,6 +447,12 @@ impl PluginsView {
                     }),
             );
         }
+        let topo = div()
+            .flex()
+            .items_center()
+            .gap(px(12.0))
+            .child(nome)
+            .child(estado);
         let nucleo_cor = match p.nucleo.1 {
             Tom::Ruim => pal.bad,
             Tom::Aviso => pal.warn,
@@ -436,6 +474,7 @@ impl PluginsView {
         );
         if !p.avisos.is_empty() || p.perfil_invalido.is_some() {
             let mut avisos = div()
+                .ancora_tour("plugins-avisos")
                 .flex()
                 .flex_wrap()
                 .gap(px(12.0))
@@ -461,6 +500,9 @@ impl PluginsView {
         }
         l = l.child(div().text_size(px(size::BODY)).child(p.acrescenta.clone()));
         let mut acoes = div().flex().flex_wrap().items_center().gap(px(6.0));
+        if primeiro {
+            acoes = acoes.ancora_tour("plugins-acoes");
+        }
         if !p.grupos.is_empty() {
             acoes = acoes.child(acoes_ui::meta(&pal, "Configurar:"));
             for (gi, g) in p.grupos.iter().enumerate() {
@@ -792,10 +834,21 @@ impl Render for PluginsView {
                 })
             })
         };
-        let header = PageHeader::new("Plugins")
-            .description(DESCRICAO)
-            .action(adicionar);
-        let corpo: Vec<AnyElement> = match &self.dados {
+        let header = ancora(
+            "tour-plugins",
+            PageHeader::new("Plugins")
+                .description(DESCRICAO)
+                .action(ancora("plugins-adicionar", adicionar))
+                .action(tours::botao("plugins", cx)),
+        );
+        // a prévia do tour (dados de exemplo no formato de /api/plugins) no lugar da leitura, enquanto ele roda
+        let previa = tours::previa("plugins", cx).map(|v| {
+            Ok(Leitura {
+                lista: Lista::de(&v["list"]),
+                ocupado: None,
+            })
+        });
+        let corpo: Vec<AnyElement> = match previa.as_ref().or(self.dados.as_ref()) {
             None => vec![EmptyState::new("Lendo os plugins…").into_any_element()],
             Some(Err(e)) => vec![
                 EmptyState::new("Não deu para listar os plugins")
@@ -804,8 +857,13 @@ impl Render for PluginsView {
             ],
             Some(Ok(l)) => {
                 let l = &l.lista;
-                let mut out =
-                    vec![super::ui::linha_de_estado(&p, &l.principal, &l.resto).into_any_element()];
+                let mut out = vec![
+                    ancora(
+                        "plugins-estado",
+                        super::ui::linha_de_estado(&p, &l.principal, &l.resto),
+                    )
+                    .into_any_element(),
+                ];
                 let mut card = Card::new().title("Pacotes").meta(l.resumo.clone());
                 if let Some(quem) = &ocupado {
                     card = card.child(acoes_ui::meta(
@@ -825,12 +883,13 @@ impl Render for PluginsView {
                     .enumerate()
                     .map(|(i, pk)| self.pacote(i, pk, travado, cx))
                     .collect();
-                out.push(card.children(linhas).into_any_element());
+                out.push(ancora("plugins-pacotes", card.children(linhas)).into_any_element());
                 out.push(
                     acoes_ui::meta(
                         &p,
                         "Um plugin por instalação: o pacote cujo identity.repo é o remote do worktree; os outros só ficam guardados. Linha de comando: plugins.sh list | add <url> | update <nome> | enable | disable | remove <nome> --confirm <nome>.",
                     )
+                    .ancora_tour("plugins-comando")
                     .into_any_element(),
                 );
                 out

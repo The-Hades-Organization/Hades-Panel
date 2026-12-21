@@ -29,6 +29,7 @@ use crate::acoes::Pedido;
 use crate::casca;
 use crate::casca_vm::Aviso;
 use crate::confirmacao::Confirmacao;
+use crate::tours::{self, Ancorar, ancora};
 use crate::vm::{Tarefa, Tom, plural};
 
 const DESCRICAO: &str = "Memória, builds, subida, plantão, túnel, painel e o que o projeto declara";
@@ -571,11 +572,14 @@ impl ConfigView {
             l
         });
         Some(
-            Card::new()
-                .title("Falta aplicar")
-                .meta("o valor está salvo; vale depois do passo abaixo")
-                .children(linhas)
-                .into_any_element(),
+            ancora(
+                "config-aplicar",
+                Card::new()
+                    .title("Falta aplicar")
+                    .meta("o valor está salvo; vale depois do passo abaixo")
+                    .children(linhas),
+            )
+            .into_any_element(),
         )
     }
 
@@ -940,23 +944,35 @@ impl ConfigView {
         let total = c.itens().count();
         let mut barra = div().flex().flex_wrap().items_center().gap(px(8.0));
         if let Some(b) = &self.busca {
-            barra = barra.child(div().w(px(320.0)).child(TextField::new(b)));
+            barra = barra.child(
+                div()
+                    .w(px(320.0))
+                    .ancora_tour("config-busca")
+                    .child(TextField::new(b)),
+            );
         }
         barra = barra
-            .child(filtro(
-                "cfg-f-alt",
-                "Só fora do padrão",
-                self.so_alterados,
-                cx.entity(),
-                0,
-            ))
-            .child(filtro(
-                "cfg-f-falta",
-                "Falta aplicar",
-                self.so_falta,
-                cx.entity(),
-                1,
-            ))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(8.0))
+                    .ancora_tour("config-filtros")
+                    .child(filtro(
+                        "cfg-f-alt",
+                        "Só fora do padrão",
+                        self.so_alterados,
+                        cx.entity(),
+                        0,
+                    ))
+                    .child(filtro(
+                        "cfg-f-falta",
+                        "Falta aplicar",
+                        self.so_falta,
+                        cx.entity(),
+                        1,
+                    )),
+            )
             .child(acoes_ui::meta(
                 &p,
                 format!("{mostrados} de {total} · {} fora do padrão", c.alterados()),
@@ -964,7 +980,11 @@ impl ConfigView {
             .child(div().flex_1());
         let ent = cx.entity();
         let ent2 = cx.entity();
-        barra
+        let botoes = div()
+            .flex()
+            .items_center()
+            .gap(px(8.0))
+            .ancora_tour("config-exportar")
             .child(
                 Button::new("cfg-importar", "Importar")
                     .size(ButtonSize::Xs)
@@ -976,15 +996,17 @@ impl ConfigView {
                     .size(ButtonSize::Xs)
                     .icon(IconName::Download)
                     .on_click(move |_, _, cx| ent2.update(cx, |v, cx| v.abrir_exportar(cx))),
-            )
-            .into_any_element()
+            );
+        barra.child(botoes).into_any_element()
     }
 }
 
 impl Render for ConfigView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.garantir_campos(window, cx);
-        let mut header = PageHeader::new("Configurações").description(DESCRICAO);
+        let mut header = PageHeader::new("Configurações")
+            .description(DESCRICAO)
+            .action(tours::botao("config", cx));
         let corpo: Vec<AnyElement> = match self.dados.clone() {
             None => vec![EmptyState::new("Lendo as configurações…").into_any_element()],
             Some(Err(e)) => vec![
@@ -1027,7 +1049,10 @@ impl Render for ConfigView {
                     .enumerate()
                     .map(|(n, i)| (i.chave.as_str(), n))
                     .collect();
-                for g in &grupos {
+                // `config-indice` não tem alvo aqui: o app não tem o índice fixo das seções do web, e o tour mostra o
+                // fallback do passo. A primeira seção é o alvo de `config-grupo` e de `config-linha` (a linha é
+                // desenhada dentro do `SettingsGroup`, que não marca linha a linha).
+                for (gi, g) in grupos.iter().enumerate() {
                     let alterados = g
                         .itens
                         .iter()
@@ -1049,18 +1074,14 @@ impl Render for ConfigView {
                         let n = indice.get(i.chave.as_str()).copied().unwrap_or_default();
                         grupo = grupo.row(self.linha(i, n, cx));
                     }
+                    let mut bloco = div().flex().flex_col().child(grupo);
                     if g.nome == "Notificações" {
-                        out.push(
-                            div()
-                                .flex()
-                                .flex_col()
-                                .child(grupo)
-                                .child(self.notificacoes(cx))
-                                .into_any_element(),
-                        );
-                    } else {
-                        out.push(grupo.into_any_element());
+                        bloco = bloco.child(self.notificacoes(cx));
                     }
+                    if gi == 0 {
+                        bloco = bloco.ancora_tour("config-grupo config-linha");
+                    }
+                    out.push(bloco.into_any_element());
                 }
                 out
             }
@@ -1085,13 +1106,13 @@ impl Render for ConfigView {
             .flex()
             .flex_col()
             .child(
-                div()
-                    .flex_1()
-                    .min_h_0()
-                    .flex()
-                    .child(Page::new("config").header(header).children(corpo)),
+                div().flex_1().min_h_0().flex().child(
+                    Page::new("config")
+                        .header(ancora("tour-config config-rodape", header))
+                        .children(corpo),
+                ),
             )
-            .child(barra)
+            .child(ancora("config-salvar", barra))
             .children(sheet)
     }
 }

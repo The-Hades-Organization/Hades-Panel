@@ -1,5 +1,5 @@
-//! App gpui do painel do Hades: o trilho, a página aberta (Visão geral, Loop, Fila de gates e Consumo aqui; as outras
-//! em `telas`), a barra de estado, a paleta Ctrl K e a casca (`casca`: ações, confirmação, toasts, folhas de job e de
+//! App gpui do painel do Hades: o trilho, a página aberta (Visão geral, Loop e Fila de gates aqui; as outras em
+//! `telas`), a barra de estado, a paleta Ctrl K e a casca (`casca`: ações, confirmação, toasts, folhas de job e de
 //! log, comandos das páginas e o modo congelado). Ctrl B recolhe o trilho. Por cima de tudo, o tour guiado (`tours`)
 //! e os diálogos do plugin do projeto (`plugins`), cujas páginas entram no trilho.
 
@@ -43,6 +43,7 @@ use crate::casca_vm::{Aviso, ComandoCasca};
 use crate::embutidas::{Aberta, Registro};
 use crate::embutidas_vm::{Destino, GrupoFerramenta};
 use crate::service::Dados;
+use crate::tours::Ancorar;
 use crate::vm::{Historico, Leitura, Pagina, Tarefa, Tom, VisaoGeral};
 
 pub const NOME: &str = "Hades";
@@ -585,7 +586,12 @@ impl PanelView {
             .flex_col()
             .gap(px(24.0))
             .p(px(24.0))
-            .child(PageHeader::new("Visão geral").description(self.pagina.descricao));
+            .child(tours::ancora(
+                "tour-overview",
+                PageHeader::new("Visão geral")
+                    .description(self.pagina.descricao)
+                    .action(tours::botao("overview", cx)),
+            ));
         if v.pedem > 0 {
             let alvo = cx.entity();
             let responder = Button::new("responder-herdr", "Responder no Herdr")
@@ -597,23 +603,28 @@ impl PanelView {
                         }
                     })
                 });
-            pagina = pagina.child(
+            pagina = pagina.child(tours::ancora(
+                "overview-espera",
                 pedem_voce(&p, v.pedem)
                     .child(div().flex_1())
                     .child(responder),
-            );
+            ));
         }
         pagina
-            .child(estado(&p, &v))
+            .child(tours::ancora("overview-estado", estado(&p, &v)))
             .children(self.visao.as_ref().map(|(x, _)| x.clone()))
             .child(
                 div()
+                    .ancora_tour("overview-leituras")
                     .flex()
                     .flex_wrap()
                     .gap(px(12.0))
                     .children(v.leituras.iter().map(|l| leitura(&p, l))),
             )
-            .child(tendencia(&p, &self.historico))
+            .child(tours::ancora(
+                "overview-hora",
+                tendencia(&p, &self.historico),
+            ))
     }
 
     fn tela_argos(&self, cx: &mut Context<Self>) -> gpui::AnyElement {

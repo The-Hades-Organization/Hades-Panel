@@ -217,7 +217,10 @@ impl ConsumoView {
             out.push(rtk_el(p, &r).into_any_element());
         }
         if let Some((desc, planos)) = self.plano.as_ref().and_then(cartoes::estimado) {
-            out.push(estimado_el(p, &desc, &planos).into_any_element());
+            out.push(
+                crate::tours::ancora("usage-estimado", estimado_el(p, &desc, &planos))
+                    .into_any_element(),
+            );
         }
         if let Some(r) = self
             .cartoes
