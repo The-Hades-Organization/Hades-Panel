@@ -6,6 +6,7 @@ pub mod config_vm;
 pub mod consumo;
 pub mod consumo_cartoes;
 pub mod consumo_view;
+pub mod dialogos;
 pub mod execucoes;
 pub mod fila;
 pub mod fundo;
@@ -20,6 +21,8 @@ pub mod sistema;
 pub mod sistema_vm;
 mod tela;
 mod ui;
+pub mod visao_geral;
+pub mod visao_geral_vm;
 
 pub use tela::{Arquivo, RECARGA, Tela, arquivo_sheet, panel_env, recarga_periodica, tone};
 pub use ui::{Detalhe, detalhe_sheet};

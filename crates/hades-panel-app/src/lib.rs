@@ -78,6 +78,13 @@ pub struct PanelView {
     argos: Option<(argos::Estado, String)>,
     /// Abre o detalhe do primeiro gate na primeira leitura da Fila (`Abertura::detalhe`).
     abrir_detalhe: bool,
+    /// Ações e cartões da Visão geral (ciclo, Agora, Atenção, endereços, túnel, diagnóstico, disco).
+    visao: Option<(
+        Entity<telas::visao_geral::VisaoGeralExtra>,
+        gpui::Subscription,
+    )>,
+    /// Diálogos Subir/Atualizar o Hades.
+    dialogos: Entity<telas::dialogos::Dialogos>,
 }
 
 fn tone(t: Tom) -> Tone {
@@ -114,6 +121,8 @@ impl PanelView {
             .as_deref()
             .and_then(vm::por_id)
             .unwrap_or_else(|| vm::por_id(vm::VISAO_GERAL).expect("Visão geral no trilho"));
+        let casca = casca::instalar(env.clone(), cx);
+        let dialogos = telas::dialogos::instalar(env.clone(), cx);
         let mut v = Self {
             env: env.clone(),
             pagina,
@@ -132,9 +141,11 @@ impl PanelView {
             grupos_ferramentas: Vec::new(),
             abertas: Vec::new(),
             ferramenta: None,
-            casca: casca::instalar(env.clone(), cx),
+            casca,
             argos: None,
             abrir_detalhe: abertura.detalhe,
+            visao: None,
+            dialogos,
         };
         let ligadas: Vec<_> = v.registros.iter().map(|r| r.ligada).collect();
         let ocupados: Vec<&str> = vm::paginas().map(|p| p.rotulo).collect();
@@ -147,8 +158,31 @@ impl PanelView {
             v.consultar_argos(cx);
         }
         v.tela = telas::Tela::abrir(v.pagina.id, &v.env, cx);
+        v.garantir_visao(cx);
         v.recarregar(cx);
         v
+    }
+
+    /// Cria (na Visão geral) ou solta (nas outras páginas) a entidade das ações e cartões da Visão geral.
+    fn garantir_visao(&mut self, cx: &mut Context<Self>) {
+        if self.pagina.id != vm::VISAO_GERAL {
+            self.visao = None;
+            return;
+        }
+        if self.visao.is_some() {
+            return;
+        }
+        let e = telas::visao_geral::criar(self.env.clone(), cx);
+        if let Some(d) = &self.dados {
+            e.update(cx, |x, cx| x.definir(&d.snapshot, cx));
+        }
+        let sub = cx.subscribe(&e, |v, _, ev: &telas::visao_geral::EventoVisao, cx| {
+            let telas::visao_geral::EventoVisao::Ir(id) = ev;
+            if let Some(pg) = vm::por_id(id) {
+                v.ir(pg, cx);
+            }
+        });
+        self.visao = Some((e, sub));
     }
 
     /// Lê snapshot e fila no executor de fundo; resultado de uma geração velha é descartado.
@@ -174,6 +208,10 @@ impl PanelView {
                         if std::mem::take(&mut v.abrir_detalhe) && v.pagina.id == "queue" {
                             let fila = telas::fila::FilaVm::de(&d.fila);
                             v.detalhe = fila.lista().next().and_then(|g| fila.detalhe(&g.pid));
+                        }
+                        telas::dialogos::definir_snapshot(&d.snapshot, cx);
+                        if let Some((x, _)) = &v.visao {
+                            x.update(cx, |x, cx| x.definir(&d.snapshot, cx));
                         }
                         v.dados = Some(d);
                         v.aviso = None;
@@ -329,6 +367,7 @@ impl PanelView {
         self.pagina = pagina;
         self.detalhe = None;
         self.tela = telas::Tela::abrir(pagina.id, &self.env, cx);
+        self.garantir_visao(cx);
         cx.notify();
     }
 
@@ -477,10 +516,25 @@ impl PanelView {
             .p(px(24.0))
             .child(PageHeader::new("Visão geral").description(self.pagina.descricao));
         if v.pedem > 0 {
-            pagina = pagina.child(pedem_voce(&p, v.pedem));
+            let alvo = cx.entity();
+            let responder = Button::new("responder-herdr", "Responder no Herdr")
+                .primary()
+                .on_click(move |_, _, cx| {
+                    alvo.update(cx, |v, cx| {
+                        if let Some(pg) = vm::por_id("herdr") {
+                            v.ir(pg, cx);
+                        }
+                    })
+                });
+            pagina = pagina.child(
+                pedem_voce(&p, v.pedem)
+                    .child(div().flex_1())
+                    .child(responder),
+            );
         }
         pagina
             .child(estado(&p, &v))
+            .children(self.visao.as_ref().map(|(x, _)| x.clone()))
             .child(
                 div()
                     .flex()
@@ -600,7 +654,7 @@ impl PanelView {
     }
 }
 
-fn pedem_voce(p: &Palette, n: u64) -> impl IntoElement {
+fn pedem_voce(p: &Palette, n: u64) -> gpui::Div {
     let texto = if n == 1 {
         "Um agente pede resposta.".to_owned()
     } else {
@@ -783,7 +837,7 @@ impl Render for PanelView {
                 });
             }));
         }
-        raiz.child(self.casca.clone())
+        raiz.child(self.dialogos.clone()).child(self.casca.clone())
     }
 }
 
