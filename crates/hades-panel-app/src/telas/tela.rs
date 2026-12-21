@@ -39,6 +39,8 @@ pub enum Tela {
     Revisoes(Entity<super::revisoes::RevisoesView>),
     Config(Entity<super::config::ConfigView>),
     Sistema(Entity<super::sistema::SistemaView>),
+    Claude(Entity<super::claude::ClaudeView>),
+    Herdr(Entity<super::herdr::HerdrView>),
 }
 
 impl Tela {
@@ -51,6 +53,8 @@ impl Tela {
             }
             "reviews" => Self::Revisoes(cx.new(|cx| super::revisoes::RevisoesView::new(env, cx))),
             "config" => Self::Config(cx.new(|cx| super::config::ConfigView::new(env, cx))),
+            "claude" => Self::Claude(cx.new(|cx| super::claude::ClaudeView::new(env, cx))),
+            "herdr" => Self::Herdr(cx.new(|cx| super::herdr::HerdrView::new(env, cx))),
             _ => {
                 let l = super::sistema::Leitura::de(id)?;
                 Self::Sistema(cx.new(|cx| super::sistema::SistemaView::new(env, l, cx)))
@@ -64,6 +68,8 @@ impl Tela {
             Self::Revisoes(e) => e.clone().into_any_element(),
             Self::Config(e) => e.clone().into_any_element(),
             Self::Sistema(e) => e.clone().into_any_element(),
+            Self::Claude(e) => e.clone().into_any_element(),
+            Self::Herdr(e) => e.clone().into_any_element(),
         }
     }
 }
