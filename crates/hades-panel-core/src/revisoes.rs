@@ -4,12 +4,13 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
-use hades_core::config::{config_value, unit_prefix};
+use hades_core::config::config_value;
 use hades_core::fsx::read_text;
 use regex::Regex;
 use serde_json::{Map, Value, json};
 
 use crate::PanelEnv;
+use crate::jobs::unidade as job_unit;
 use crate::leitura::{
     PanelError, config_values, cwd, js_num, js_string, json_files, read_json, worktree,
 };
@@ -39,17 +40,9 @@ fn reviews_dir(env: &PanelEnv) -> PathBuf {
         .join("reviews")
 }
 
-/// `unitJob`: `HADES_JOB_UNIT`, senão `<prefixo>-pjob`.
-fn job_unit(env: &PanelEnv) -> String {
-    env.env()
-        .get("HADES_JOB_UNIT")
-        .map(str::to_owned)
-        .unwrap_or_else(|| format!("{}-pjob", unit_prefix(env.env(), env.data())))
-}
-
 /// Os jobs do painel em execução entre os `REVIEW_JOBS_MAX` mais novos: sem `<id>.rc` e com a unit ativa.
 fn running_jobs(env: &PanelEnv, vivo: &dyn Vivo) -> Vec<String> {
-    let dir = env.data().join("logs").join("panel-jobs");
+    let dir = crate::jobs::pasta(env);
     let mut files = json_files(&dir);
     files.reverse();
     let unit = job_unit(env);

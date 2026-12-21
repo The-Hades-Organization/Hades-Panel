@@ -8,6 +8,7 @@ pub mod docs;
 pub mod env;
 pub mod fila;
 pub mod herdr;
+pub mod jobs;
 pub mod leitura;
 pub mod logs;
 pub mod orquestracao;

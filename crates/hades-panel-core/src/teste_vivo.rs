@@ -15,6 +15,7 @@ pub struct Falso {
     pub ativas: Vec<String>,
     pub remote: Option<String>,
     pub coletas: RefCell<Vec<String>>,
+    pub paradas: RefCell<Vec<String>>,
 }
 
 impl Vivo for Falso {
@@ -23,6 +24,10 @@ impl Vivo for Falso {
     }
     fn unit_ativa(&self, unit: &str) -> bool {
         self.ativas.iter().any(|u| u == unit)
+    }
+    fn parar_unit(&self, unit: &str) -> i32 {
+        self.paradas.borrow_mut().push(unit.to_owned());
+        0
     }
     fn remote_url(&self, _dir: &Path) -> Option<String> {
         self.remote.clone()

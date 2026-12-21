@@ -19,6 +19,8 @@ pub trait Vivo {
     fn herdr_agents(&self, bin: &str) -> Vec<Value>;
     /// A unit do usuário está ativa (`systemctl --user is-active`).
     fn unit_ativa(&self, unit: &str) -> bool;
+    /// Para a unit transitória do usuário (`systemctl --user stop`); devolve o código de saída, `-1` se não rodou.
+    fn parar_unit(&self, unit: &str) -> i32;
     /// `git -C <dir> config --get remote.origin.url`, aparado; `None` em falha.
     fn remote_url(&self, dir: &Path) -> Option<String>;
     /// Dispara o coletor de consumo em segundo plano, sem esperar.
@@ -51,6 +53,18 @@ impl Vivo for Sistema {
             .stderr(Stdio::null())
             .status()
             .is_ok_and(|s| s.success())
+    }
+
+    fn parar_unit(&self, unit: &str) -> i32 {
+        Command::new("systemctl")
+            .args(["--user", "stop", unit])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .ok()
+            .and_then(|s| s.code())
+            .unwrap_or(-1)
     }
 
     fn remote_url(&self, dir: &Path) -> Option<String> {
