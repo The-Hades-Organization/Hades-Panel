@@ -1,6 +1,7 @@
 //! App gpui do painel do Hades: o trilho, a página aberta (Visão geral, Loop, Fila de gates e Consumo aqui; as outras
 //! em `telas`), a barra de estado, a paleta Ctrl K e a casca (`casca`: ações, confirmação, toasts, folhas de job e de
-//! log, comandos das páginas e o modo congelado). Ctrl B recolhe o trilho.
+//! log, comandos das páginas e o modo congelado). Ctrl B recolhe o trilho. Por cima de tudo, o tour guiado (`tours`)
+//! e os diálogos do plugin do projeto (`plugins`), cujas páginas entram no trilho.
 
 pub mod acoes;
 pub mod argos;
@@ -11,8 +12,13 @@ pub mod embutidas;
 pub mod embutidas_vm;
 pub mod job_ao_vivo;
 pub mod jobs_vm;
+pub mod navegacao;
+pub mod plugin_vm;
+pub mod plugins;
 pub mod service;
 pub mod telas;
+pub mod tours;
+pub mod tours_vm;
 pub mod vm;
 
 use std::rc::Rc;
@@ -75,6 +81,10 @@ pub struct PanelView {
     /// Ferramenta e tela no corpo, no lugar da página.
     ferramenta: Option<(&'static str, &'static str)>,
     casca: Entity<Casca>,
+    tours: Entity<tours::Tours>,
+    plugins: Entity<plugins::Plugins>,
+    /// A página de plugin aberta no corpo, no lugar da página.
+    plugin: Option<(String, Entity<plugins::PaginaPluginView>)>,
     argos: Option<(argos::Estado, String)>,
     /// Abre o detalhe do primeiro gate na primeira leitura da Fila (`Abertura::detalhe`).
     abrir_detalhe: bool,
@@ -133,6 +143,9 @@ impl PanelView {
             abertas: Vec::new(),
             ferramenta: None,
             casca: casca::instalar(env.clone(), cx),
+            tours: tours::instalar(env.clone(), pagina.id, cx),
+            plugins: plugins::instalar(env.clone(), cx),
+            plugin: None,
             argos: None,
             abrir_detalhe: abertura.detalhe,
         };
@@ -143,6 +156,14 @@ impl PanelView {
             EventoCasca::Mudou => v.recarregar_em(Duration::from_millis(500), cx),
         })
         .detach();
+        cx.observe(&v.plugins, |_, _, cx| cx.notify()).detach();
+        let alvo = cx.entity().downgrade();
+        navegacao::instalar(
+            move |id, cx| {
+                let _ = alvo.update(cx, |v, cx| v.ir_id(id, cx));
+            },
+            cx,
+        );
         if v.pagina.id == vm::ARGOS {
             v.consultar_argos(cx);
         }
@@ -293,6 +314,8 @@ impl PanelView {
             }
         };
         self.ferramenta = Some((fid, tid));
+        self.plugin = None;
+        tours::pagina_mudou(fid, cx);
         self.tela = None;
         self.detalhe = None;
         cx.notify();
@@ -325,10 +348,12 @@ impl PanelView {
             casca::limpar_comandos(self.pagina.id, cx);
         }
         self.ferramenta = None;
+        self.plugin = None;
         if pagina.id == vm::ARGOS {
             self.consultar_argos(cx);
         }
         self.pagina = pagina;
+        tours::pagina_mudou(pagina.id, cx);
         self.detalhe = None;
         if releitura {
             self.recarregar(cx);
@@ -337,18 +362,42 @@ impl PanelView {
         cx.notify();
     }
 
+    /// Abre a página `id`, do núcleo ou de plugin (`navegacao::ir`).
+    fn ir_id(&mut self, id: &str, cx: &mut Context<Self>) {
+        if let Some(pg) = vm::por_id(id) {
+            self.ir(pg, cx);
+        } else if let Some(pg) = plugins::pagina(id, cx) {
+            self.ir_plugin(pg, cx);
+        }
+    }
+
+    /// Abre a página de um plugin: o corpo é a vista genérica das rotas e ações dele.
+    fn ir_plugin(&mut self, pg: plugin_vm::PaginaPlugin, cx: &mut Context<Self>) {
+        casca::limpar_comandos(self.pagina.id, cx);
+        self.ferramenta = None;
+        self.tela = None;
+        self.detalhe = None;
+        tours::pagina_mudou(&pg.id, cx);
+        let id = pg.id.clone();
+        self.plugin = Some((id, cx.new(|cx| plugins::PaginaPluginView::new(pg, cx))));
+        cx.notify();
+    }
+
     fn rail(&self, cx: &mut Context<Self>) -> Rail {
         let recolhimento = cx.entity();
         let selecao = cx.entity();
         let mut grupos: Vec<RailGroup> = Vec::new();
-        for (titulo, paginas) in vm::GRUPOS {
-            grupos.push(RailGroup::new(
-                *titulo,
-                paginas
+        let doplugin = plugins::paginas(cx);
+        for g in plugins::grupos_trilho(cx) {
+            let itens = g.ids.iter().filter_map(|id| match vm::por_id(id) {
+                Some(pg) => Some(RailItem::new(pg.rotulo).icon(pg.icone)),
+                None => doplugin
                     .iter()
-                    .map(|pg| RailItem::new(pg.rotulo).icon(pg.icone)),
-            ));
-            if *titulo == vm::FERRAMENTAS {
+                    .find(|p| p.id == *id)
+                    .map(|p| RailItem::new(p.rotulo.clone()).icon(p.icone)),
+            });
+            grupos.push(RailGroup::new(g.titulo.clone(), itens.collect::<Vec<_>>()));
+            if g.titulo == vm::FERRAMENTAS {
                 grupos.extend(self.grupos_ferramentas.iter().map(|g| {
                     RailGroup::new(
                         g.titulo,
@@ -366,6 +415,13 @@ impl PanelView {
                 || SharedString::from(self.pagina.rotulo),
                 |i| SharedString::from(i.rotulo.clone()),
             );
+        let selecionado = match &self.plugin {
+            Some((id, _)) => doplugin
+                .iter()
+                .find(|p| p.id == *id)
+                .map_or(selecionado, |p| SharedString::from(p.rotulo.clone())),
+            None => selecionado,
+        };
         let projeto = self
             .dados
             .as_ref()
@@ -400,6 +456,8 @@ impl PanelView {
                     {
                         let (f, t) = (i.ferramenta, i.tela);
                         v.ir_ferramenta(f, t, window, cx);
+                    } else if let Some(pg) = plugins::por_rotulo(rotulo, cx) {
+                        v.ir_plugin(pg, cx);
                     }
                 });
             })
@@ -411,6 +469,9 @@ impl PanelView {
             && let Some((_, a)) = self.abertas.iter().find(|(id, _)| *id == f)
         {
             return a.elemento();
+        }
+        if let Some((_, e)) = &self.plugin {
+            return e.clone().into_any_element();
         }
         if self.pagina.id == vm::ARGOS {
             return self.tela_argos(cx);
@@ -441,7 +502,12 @@ impl PanelView {
         let descricao = self.pagina.descricao;
         match self.pagina.id {
             "loop" => {
-                let vm = telas::loop_::LoopVm::de(&d.fila, d.t_ms as f64 / 1000.0);
+                // a prévia do tour (dados de exemplo) no lugar da fila, enquanto o tour do Loop roda
+                let previa = tours::previa("loop", cx);
+                let vm = telas::loop_::LoopVm::de(
+                    previa.as_ref().unwrap_or(&d.fila),
+                    d.t_ms as f64 / 1000.0,
+                );
                 telas::loop_::tela(&vm, descricao, abrir, cx)
             }
             "queue" => {
@@ -751,9 +817,13 @@ impl Render for PanelView {
         let mut raiz = div()
             .id("painel")
             .track_focus(&self.foco)
-            .on_key_down(cx.listener(|v, ev: &KeyDownEvent, _, cx| {
+            .on_key_down(cx.listener(|v, ev: &KeyDownEvent, window, cx| {
                 let m = &ev.keystroke.modifiers;
-                if vm::abre_paleta(&ev.keystroke.key, m.control, m.platform) {
+                // o tour primeiro: com ele aberto, Esc e setas são dele; parado, Shift+? o abre
+                if !v.paleta && tours::tecla(&ev.keystroke, !v.foco.is_focused(window), cx) {
+                    cx.stop_propagation();
+                    cx.notify();
+                } else if vm::abre_paleta(&ev.keystroke.key, m.control, m.platform) {
                     v.paleta = true;
                     cx.stop_propagation();
                     cx.notify();
@@ -793,6 +863,8 @@ impl Render for PanelView {
             }));
         }
         raiz.child(self.casca.clone())
+            .child(self.plugins.clone())
+            .child(self.tours.clone())
     }
 }
 

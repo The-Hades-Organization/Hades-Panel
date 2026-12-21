@@ -12,6 +12,7 @@ use serde_json::Value;
 
 use super::ui::{Detalhe, colunas, linha_de_estado, texto_meta};
 use super::{arr, cauda, desde_iso, dur, mb, num, plural, sim, texto};
+use crate::tours::{self, ancora};
 
 /// `DELIVERY_STATE` de `loop.tsx:16`.
 fn estado_entrega(k: &str) -> &str {
@@ -268,13 +269,18 @@ pub fn tela(vm: &LoopVm, descricao: &str, abrir: AoAbrir, cx: &App) -> gpui::Any
         .flex_col()
         .gap(px(24.0))
         .p(px(24.0))
-        .child(PageHeader::new("Loop").description(descricao.to_owned()))
+        .child(ancora(
+            "tour-loop",
+            PageHeader::new("Loop")
+                .description(descricao.to_owned())
+                .action(tours::botao("loop", cx)),
+        ))
         .child(linha_de_estado(&p, &vm.principal, &vm.resto))
-        .child(escalacoes(&p, vm))
-        .child(prs(&p, vm, abrir.clone()))
-        .child(acoes(&p, vm))
-        .child(sessoes(&p, vm, abrir))
-        .child(locks(&p, vm))
+        .child(ancora("loop-escalacoes", escalacoes(&p, vm)))
+        .child(ancora("loop-prs", prs(&p, vm, abrir.clone())))
+        .child(ancora("loop-acoes", acoes(&p, vm)))
+        .child(ancora("loop-sessoes", sessoes(&p, vm, abrir)))
+        .child(ancora("loop-locks", locks(&p, vm)))
         .into_any_element()
 }
 

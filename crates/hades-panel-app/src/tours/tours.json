@@ -1,0 +1,1823 @@
+{
+ "t0": 2000000000000,
+ "tours": [
+  {
+   "pagina": "claude",
+   "passos": [
+    {
+     "id": "tour-claude",
+     "title": "Conversa com o Claude Code",
+     "body": "Um chat com o Claude Code no clone principal do projeto, no navegador e no celular. Cada mensagem roda um claude -p em auto mode, com a resposta em streaming. Nada aqui é terminal: é mensagem, resposta e ferramentas em blocos recolhíveis.",
+     "command": "claude -p \"<mensagem>\"",
+     "ref": "panel.md › Claude",
+     "side": "bottom"
+    },
+    {
+     "id": "claude-ligar",
+     "title": "Ligar a conversa",
+     "body": "A conversa pode estar desligada (HADES_CHAT=0). O botão a liga e só aparece no painel local; pelo acesso remoto ele não existe, por segurança.",
+     "ref": "panel.md › Claude",
+     "fallback": "Com a conversa ligada este botão não aparece. Para desligar ou religar: Configurações → Sessão Claude → \"Ligar a página Claude\", pelo painel local.",
+     "side": "bottom"
+    },
+    {
+     "id": "claude-conversas",
+     "title": "Conversas",
+     "body": "As sessões deste projeto, da mais recente: título, se está respondendo ou veio pelo acesso remoto, há quanto tempo e quanto custou. \"Nova\" abre uma conversa em branco; a lixeira tira do registro do Hades, sem apagar o transcript do Claude.",
+     "fallback": "Em tela estreita a lista fica numa gaveta, aberta pelo botão de painel no cabeçalho da conversa. Sem conversa ainda, ela diz \"Nenhuma conversa ainda\": a primeira mensagem abre uma.",
+     "side": "right"
+    },
+    {
+     "id": "claude-cabecalho",
+     "title": "Qual sessão e como roda",
+     "body": "O título da conversa, o clone onde ela roda, o modelo, o esforço e o auto mode. Mostra \"respondendo\" enquanto há resposta e, à direita, quantas conversas respondem agora contra o teto.",
+     "fallback": "O cabeçalho só existe com a conversa ligada. Veja o passo de ligar.",
+     "side": "bottom"
+    },
+    {
+     "id": "claude-intro",
+     "title": "Como funciona",
+     "body": "Em auto mode o Claude executa comandos e edições sem pedir confirmação. O hook hades guard continua barrando o que barra numa sessão interativa. Enter envia, Shift Enter quebra a linha.",
+     "ref": "guard.md",
+     "fallback": "O texto de abertura some assim que a conversa tem a primeira mensagem. Clique em \"Nova\" para vê-lo de novo.",
+     "side": "top"
+    },
+    {
+     "id": "claude-conversa",
+     "title": "A conversa",
+     "body": "Suas mensagens à direita e as respostas em coluna de leitura. Cada ferramenta usada (Bash, Read, Edit…) é um bloco recolhível com o resultado; recusa e erro aparecem em destaque. Ao fim de cada turno, o custo, os tokens e um botão para copiar a resposta.",
+     "fallback": "A coluna da conversa só aparece com a conversa ligada.",
+     "side": "top"
+    },
+    {
+     "id": "claude-modo",
+     "title": "Chat ou Terminal",
+     "body": "O seletor troca a mesa: o chat (claude -p) ou o Claude Code de verdade num terminal, na pasta que você escolher e retomando uma conversa. \"Continuar no terminal\" leva a conversa atual; uma ferramenta barrada no chat oferece \"Abrir no terminal para aprovar\".",
+     "ref": "panel.md › Claude",
+     "fallback": "O seletor só existe com a conversa ligada. O modo terminal também precisa de HADES_TERMINAL=1 (Configurações → Terminal), e a página explica isso quando está desligado.",
+     "side": "bottom"
+    },
+    {
+     "id": "claude-envio",
+     "title": "Mensagem para o Claude",
+     "body": "Escreva e envie; durante a resposta o botão vira Parar. O clipe anexa uma imagem ou um arquivo de texto (o Claude lê pelo caminho que a mensagem cita). Uma resposta por vez em cada sessão.",
+     "fallback": "A barra de envio só aparece com a conversa ligada.",
+     "side": "top"
+    }
+   ],
+   "previa": null
+  },
+  {
+   "pagina": "code",
+   "passos": [
+    {
+     "id": "tour-code",
+     "title": "Branch e PRs",
+     "body": "A hades/local é a branch do ambiente: a base do projeto mais as PRs que você escolher. Esta página escolhe o conjunto, mostra o que está aplicado e refaz a branch quando você manda.",
+     "ref": "panel.md › Seletor de PRs",
+     "side": "bottom"
+    },
+    {
+     "id": "code-selecao",
+     "title": "O que entra na branch",
+     "body": "Escolha só a base ou a base mais PRs. No segundo modo, marque as PRs da lista; PR empilhada traz a stack abaixo dela. Marcar não muda nada ainda: a seleção só vale ao salvar.",
+     "command": "prs.list",
+     "ref": "panel.md › Seletor de PRs",
+     "side": "right"
+    },
+    {
+     "id": "code-local",
+     "title": "hades/local",
+     "body": "O resumo da branch: se a seleção foi alterada, se está salva mas falta atualizar, ou se já está aplicada. Desfazer descarta a seleção ainda não salva. O menu de documentos abre os relatórios da última reconstrução.",
+     "side": "left"
+    },
+    {
+     "id": "code-tranca",
+     "title": "A trança",
+     "body": "A base e cada PR são fios que se juntam num nó. Fio cheio já está na branch, tracejado entra ao atualizar, fino e riscado sai. O X (ou desfazer) em cada linha tira ou devolve a PR.",
+     "fallback": "A trança aparece dentro do card hades/local, sempre com pelo menos a linha da base.",
+     "side": "left"
+    },
+    {
+     "id": "code-documentos",
+     "title": "Documentos da branch",
+     "body": "rebuild.report é o resultado da última reconstrução, conflicts.log os conflitos resolvidos e como, notes.md as ações sugeridas e STATUS.md o estado das PRs.",
+     "side": "left"
+    },
+    {
+     "id": "code-salvar",
+     "title": "Salvar e atualizar",
+     "body": "\"Salvar\" só grava a seleção. \"Salvar e atualizar\" também refaz a hades/local do zero (git reset --hard na base), recompila e reinicia: o que foi commitado direto nela se perde. Os dois param enquanto um ciclo roda ou se nenhuma PR estiver marcada.",
+     "command": "update.sh",
+     "fallback": "Os botões ficam desabilitados com um ciclo em curso ou sem PR marcada; o texto abaixo deles diz qual dos dois.",
+     "side": "left"
+    },
+    {
+     "id": "code-base",
+     "title": "Base",
+     "body": "A base remota do projeto: último commit, quando foi o último fetch e quantos commits novos a hades/local ainda não tem. \"Fetch da base\" só atualiza a referência, não mexe na branch. \"Atualizar\" aparece quando há commits novos.",
+     "command": "git fetch origin --prune",
+     "fallback": "Sem a base encontrada, o card pede o Fetch. Rode \"Fetch da base\" para trazê-la.",
+     "side": "left"
+    }
+   ],
+   "previa": null
+  },
+  {
+   "pagina": "config",
+   "passos": [
+    {
+     "id": "tour-config",
+     "title": "Configurações do Hades",
+     "body": "Todas as chaves do catálogo num formulário só: o rótulo, para que serve, a chave, o padrão e quando a mudança vale. O painel grava só o que difere do padrão, no mesmo arquivo do terminal.",
+     "command": "config.sh show",
+     "ref": "config.md",
+     "side": "bottom"
+    },
+    {
+     "id": "config-busca",
+     "title": "Buscar",
+     "body": "Casa nome, chave e descrição, sem acento e sem diferenciar maiúsculas. A tecla \"/\" leva o foco para cá e Esc limpa. A busca fica no endereço (#/config?q=), então dá para mandar o link.",
+     "side": "bottom"
+    },
+    {
+     "id": "config-filtros",
+     "title": "Filtros",
+     "body": "\"Só fora do padrão\" mostra o que você mudou. \"Falta aplicar\" mostra o que já foi salvo mas ainda não vale, por exemplo o teto de memória, que pede aplicar no slice.",
+     "side": "bottom"
+    },
+    {
+     "id": "config-exportar",
+     "title": "Exportar e importar",
+     "body": "Exportar gera um arquivo com os valores do dono, sem segredo nem dado desta máquina. Importar valida cada chave pelo tipo e mostra o que mudaria antes de aplicar.",
+     "command": "config.sh export",
+     "ref": "config.md",
+     "side": "bottom"
+    },
+    {
+     "id": "config-aplicar",
+     "title": "Falta aplicar",
+     "body": "Algumas chaves só valem depois de uma ação: aplicar o teto no slice, reiniciar serviços, o painel ou os subagentes. Este card lista o que está salvo e pendente, com o botão certo para cada caso.",
+     "command": "config.sh apply-slice",
+     "fallback": "Este card só aparece depois de salvar uma chave que pede aplicação (teto de memória, porta do painel e outras). Mude uma e salve para vê-lo.",
+     "side": "bottom"
+    },
+    {
+     "id": "config-indice",
+     "title": "Índice das seções",
+     "body": "Pula para o grupo de chaves e marca o que você está lendo. Um ponto âmbar indica alteração não salva na seção.",
+     "fallback": "O índice fixo só cabe em tela larga. No celular, use o seletor \"Ir para a seção\" acima da lista.",
+     "side": "right"
+    },
+    {
+     "id": "config-grupo",
+     "title": "Um grupo",
+     "body": "Quantas configurações o grupo tem e quantas estão fora do padrão. Alguns grupos trazem contexto próprio, como a memória atual do Hades no grupo Memória.",
+     "side": "top"
+    },
+    {
+     "id": "config-linha",
+     "title": "Uma configuração",
+     "body": "O controle muda com o tipo: interruptor, opções, número ou texto. Abaixo do título vêm a chave, o padrão e quando vale (na hora, ao reiniciar, no próximo ciclo). O botão de seta volta ao padrão; nada grava até você salvar.",
+     "command": "config.sh set CHAVE=VALOR",
+     "ref": "config.md",
+     "fallback": "A linha aparece quando a busca ou o filtro deixa alguma configuração à vista. Limpe-os para vê-las.",
+     "side": "top"
+    },
+    {
+     "id": "config-salvar",
+     "title": "Salvar",
+     "body": "A barra aparece quando há alteração. \"Salvar\" grava todas de uma vez e avisa o que ainda precisa ser aplicado; \"Descartar\" volta ao que estava salvo.",
+     "command": "config.sh set CHAVE=VALOR",
+     "fallback": "A barra de salvar só aparece quando você altera algum valor. Mude uma configuração para vê-la.",
+     "side": "top"
+    },
+    {
+     "id": "config-rodape",
+     "title": "Onde fica o arquivo",
+     "body": "O caminho do arquivo de configuração. Variável exportada no shell que subiu o painel vence o valor salvo aqui. No terminal: show, set e unset.",
+     "command": "config.sh show | get K | set K=V | unset K",
+     "side": "top"
+    }
+   ],
+   "previa": null
+  },
+  {
+   "pagina": "docs",
+   "passos": [
+    {
+     "id": "tour-docs",
+     "title": "A documentação da skill",
+     "body": "Lê as referências da própria skill instalada, em Markdown renderizado sem HTML cru. É a mesma documentação que o Claude consulta; a versão que você vê é a da instalação.",
+     "ref": "panel.md › Páginas",
+     "side": "bottom"
+    },
+    {
+     "id": "docs-grupos",
+     "title": "Grupos de documentos",
+     "body": "Os documentos vêm agrupados por assunto. Escolher um grupo troca a lista de documentos; o último grupo aberto fica lembrado neste navegador. Em tela estreita o seletor \"Grupo\" faz o mesmo papel.",
+     "side": "bottom"
+    },
+    {
+     "id": "docs-origem",
+     "title": "Versão e origem",
+     "body": "A versão da skill e a pasta de onde os documentos são lidos. Útil para conferir se a documentação bate com a instalação em uso.",
+     "fallback": "A origem aparece na barra de grupos; em tela estreita ela desce para a linha de baixo.",
+     "side": "bottom"
+    },
+    {
+     "id": "docs-documentos",
+     "title": "Documentos do grupo",
+     "body": "Os documentos do grupo escolhido, um por linha. O aberto fica marcado. O link \"ref\" dos tours das outras páginas leva direto a um destes documentos.",
+     "fallback": "A lista só aparece em tela larga e em grupo com mais de um documento. No celular, use o seletor \"Documento\" acima do texto.",
+     "side": "right"
+    },
+    {
+     "id": "docs-topicos",
+     "title": "Tópicos do documento",
+     "body": "Os títulos do documento aberto, com o trecho que você está lendo marcado. Clique para pular até ele; com muitos tópicos, o campo acima filtra por nome.",
+     "fallback": "O índice fixo só cabe em tela larga. No celular, abra \"Tópicos\" acima do texto.",
+     "side": "right"
+    },
+    {
+     "id": "docs-leitura",
+     "title": "A leitura",
+     "body": "O texto numa medida confortável de leitura, com código e tabelas podendo passar dela. Mostra o id do documento e quando foi atualizado. Só leitura: nada aqui altera a skill.",
+     "side": "left"
+    }
+   ],
+   "previa": null
+  },
+  {
+   "pagina": "extensoes",
+   "passos": [
+    {
+     "id": "tour-extensoes",
+     "title": "Extensões da Hades",
+     "body": "Uma extensão é uma ferramenta externa da máquina, com binário próprio (herdr, Mark), que a Hades detecta e consome. Não é plugin: não traz código para a Hades executar, só o manifesto que descreve o binário. Esta página mostra o estado de cada uma e liga ou desliga.",
+     "command": "hades ext list",
+     "ref": "extensoes.md › Página do painel",
+     "side": "bottom"
+    },
+    {
+     "id": "extensoes-extensao",
+     "title": "Uma extensão",
+     "body": "Nome e descrição do manifesto embutido na skill. Cada linha é lida na hora de abrir a página (GET /api/extensions, o mesmo JSON do comando).",
+     "command": "GET /api/extensions",
+     "fallback": "Este card aparece quando houver pelo menos um manifesto válido em extensions/.",
+     "side": "top"
+    },
+    {
+     "id": "extensoes-estado",
+     "title": "Instalada, versão e mínima",
+     "body": "Diz se o binário está no PATH, qual versão ele responde (ou \"desconhecida\" quando a ferramenta não tem como medir) e a versão mínima que o manifesto exige. Só o comando de versão e o de saúde do manifesto rodam, sem shell.",
+     "command": "hades ext info <nome>",
+     "fallback": "A linha de estado aparece com a primeira extensão.",
+     "side": "top"
+    },
+    {
+     "id": "extensoes-ligar",
+     "title": "Ligar e desligar",
+     "body": "O interruptor grava HADES_EXT_<NOME> em config.env, como o comando. Desligada, a Hades a trata como ausente onde consulta as extensões; o binário não é tocado. Só pelo painel local.",
+     "command": "hades ext enable | disable <nome>",
+     "fallback": "O interruptor não aparece pelo acesso remoto, que é só leitura. Abra o painel local para mudar.",
+     "side": "left"
+    },
+    {
+     "id": "extensoes-problemas",
+     "title": "Problemas",
+     "body": "Binário ausente, versão ilegível, versão abaixo da mínima e saúde falha viram um problema com código estável (ext.binary-missing, ext.version-unreadable, ext.version-below-min, ext.health-failed).",
+     "command": "hades ext doctor",
+     "fallback": "Esta lista só aparece quando uma extensão tem problema. Sem ela, a extensão está saudável.",
+     "side": "top"
+    },
+    {
+     "id": "extensoes-instalar",
+     "title": "Como instalar",
+     "body": "O comando de instalação é texto para você copiar. A Hades não o executa: instalar é passo do dono.",
+     "ref": "extensoes.md › Manifesto",
+     "side": "top"
+    },
+    {
+     "id": "extensoes-chaves",
+     "title": "Chaves da extensão",
+     "body": "As chaves de configuração próprias da extensão, com o valor efetivo (ambiente, config.env ou padrão). Cada uma leva a Configurações, onde se edita.",
+     "command": "hades config",
+     "ref": "config.md",
+     "side": "top"
+    },
+    {
+     "id": "extensoes-comando",
+     "title": "No terminal",
+     "body": "Tudo o que a página faz tem comando equivalente; o JSON de list e de info é o mesmo que a página lê.",
+     "command": "hades ext list --json",
+     "side": "top"
+    }
+   ],
+   "previa": null
+  },
+  {
+   "pagina": "herdr",
+   "passos": [
+    {
+     "id": "tour-herdr",
+     "title": "Terminais e agentes do herdr",
+     "body": "Dois olhares na mesma página: \"Terminais\" é um terminal de verdade no navegador (shell, Claude Code ou o cliente do herdr), em abas e lado a lado; \"Workspaces do herdr\" lista tudo que roda no herdr da máquina, de qualquer sessão, mostra a saída ao vivo e deixa você agir sem sair do navegador.",
+     "command": "herdr api snapshot",
+     "ref": "panel.md › Herdr",
+     "side": "bottom"
+    },
+    {
+     "id": "herdr-aviso",
+     "title": "Terminal desligado",
+     "body": "O terminal no navegador executa comandos como você nesta máquina, por isso vem desligado. Ligue HADES_TERMINAL em Configurações → Terminal, no painel aberto na própria máquina (pelo acesso remoto a chave não muda). Sem ele, a página segue com os workspaces do herdr.",
+     "command": "HADES_TERMINAL=1",
+     "ref": "panel.md › Terminal",
+     "fallback": "Com o terminal ligado este aviso não aparece. Se ele estiver desligado, ligue HADES_TERMINAL em Configurações → Terminal.",
+     "side": "bottom"
+    },
+    {
+     "id": "herdr-abas",
+     "title": "Abas de terminal",
+     "body": "Cada aba é uma sessão que roda no painel: o shell, o Claude Code (novo ou retomando uma sessão) ou o cliente do herdr numa pasta permitida. \"Lado a lado\" mostra duas ao mesmo tempo. Sair da página não encerra a sessão; recarregar volta de onde parou.",
+     "command": "GET /api/term",
+     "ref": "panel.md › Terminal",
+     "fallback": "As abas aparecem com o terminal ligado, na visão \"Terminais\".",
+     "side": "bottom"
+    },
+    {
+     "id": "herdr-mesa",
+     "title": "A mesa do terminal",
+     "body": "O terminal em si: digite, cole (Ctrl+Shift+V) e copie a seleção (Ctrl+Shift+C). Links http e https abrem em nova aba. Se a conexão cair, ele reconecta sozinho e retoma sem perder saída. Cada sessão tem uma tela por vez: abrir em outra tira daqui, com um botão para trazer de volta.",
+     "ref": "panel.md › Terminal",
+     "fallback": "A mesa aparece com o terminal ligado, na visão \"Terminais\".",
+     "side": "top"
+    },
+    {
+     "id": "herdr-vivas",
+     "title": "Sessões vivas",
+     "body": "Todas as sessões de terminal do painel, inclusive as abertas em outra tela ou pelo acesso remoto. Daqui você anexa uma à mesa ou a fecha; fechar encerra o processo e tudo que roda nele.",
+     "command": "POST /api/term/close",
+     "ref": "panel.md › Terminal",
+     "fallback": "O botão \"Sessões\" aparece com o terminal ligado, na visão \"Terminais\".",
+     "side": "bottom"
+    },
+    {
+     "id": "herdr-fora",
+     "title": "Quando o herdr não responde",
+     "body": "Sem o binário no PATH do painel, ou com o servidor da sessão parado, a página explica o que falta em vez de falhar. Ela volta sozinha quando o herdr responde.",
+     "command": "herdr",
+     "fallback": "Com o herdr no ar este aviso não aparece. Se ele sumir, instale o binário herdr ou abra o herdr no terminal.",
+     "side": "bottom"
+    },
+    {
+     "id": "herdr-estado",
+     "title": "Resumo",
+     "body": "Quantos agentes esperam por você, quantos trabalham, quantos agentes e terminais sem agente existem e qual sessão está aberta.",
+     "fallback": "O resumo vem da árvore do herdr; sem o servidor no ar a página mostra o aviso do passo anterior.",
+     "side": "bottom"
+    },
+    {
+     "id": "herdr-sessoes",
+     "title": "Sessões",
+     "body": "Troca a sessão do herdr quando há mais de uma. \"Sessões\" abre a lista para parar uma que roda ou apagar uma parada; o nome precisa ser digitado e o botão exige segurar 1,2 s. Parar encerra todos os terminais dela.",
+     "command": "herdr session list",
+     "ref": "panel.md › Herdr",
+     "fallback": "O seletor só aparece com mais de uma sessão; o botão \"Sessões\" aparece sempre que o herdr responde.",
+     "side": "bottom"
+    },
+    {
+     "id": "herdr-filtros",
+     "title": "Filtrar",
+     "body": "Filtra por nome, caminho, branch ou id, e por estado: esperando você, trabalhando, ocioso ou sem agente. A Visão geral abre esta página já filtrada em quem espera por você.",
+     "fallback": "Os filtros aparecem com o herdr no ar.",
+     "side": "bottom"
+    },
+    {
+     "id": "herdr-workspaces",
+     "title": "Workspaces",
+     "body": "Cada workspace com seu repositório ou worktree e os agentes dele: nome, estado (fio fiando trabalhando, frouxo esperando você), pasta, branch e aba. Terminais sem agente ficam numa linha de botões. Atualiza a cada 4 s; o tempo no estado conta desde que o painel viu.",
+     "command": "herdr api snapshot",
+     "fallback": "Sem workspaces com o filtro atual o card diz \"Nada com esse filtro\". Limpe o filtro.",
+     "side": "right"
+    },
+    {
+     "id": "herdr-detalhe",
+     "title": "O terminal escolhido",
+     "body": "Ao escolher um item, a coluna da direita mostra o terminal ao vivo, com cores e cursor, e o teclado escreve direto nele. Acima dele ficam nome, estado, pasta e o processo em primeiro plano.",
+     "command": "herdr pane read <pane>",
+     "fallback": "No celular o terminal abre em tela cheia, com a barra de teclas, ao tocar num item; na mesa ele fica à direita e abre sozinho o agente que espera por você ou, senão, o que trabalha.",
+     "side": "left"
+    },
+    {
+     "id": "herdr-terminal",
+     "title": "Identificação do terminal",
+     "body": "O nome, o agente (Claude, por exemplo), o id do painel, o estado e há quanto tempo, e a pasta em primeiro plano. \"Agente do orquestrador\" leva à Orquestração.",
+     "fallback": "Aparece depois de escolher um terminal na lista.",
+     "side": "left"
+    },
+    {
+     "id": "herdr-saida",
+     "title": "Saída em texto",
+     "body": "A alternativa de leitura do terminal (copiar, leitor de tela): as últimas 200 linhas. Aberta, atualiza a cada 3 s com \"Automático\" ligado; use \"Atualizar saída\" para puxar uma vez. Se o fluxo ao vivo cair, ela abre sozinha.",
+     "command": "herdr pane read <pane>",
+     "fallback": "Aparece depois de escolher um terminal na lista.",
+     "side": "left"
+    },
+    {
+     "id": "herdr-enviar",
+     "title": "Enviar prompt ou texto",
+     "body": "Enviar prompt manda o texto ao agente e aperta Enter. Digitar sem Enter só escreve no terminal. Isto age de verdade na máquina: confira o destino antes.",
+     "command": "herdr agent prompt <pane> \"<texto>\"",
+     "fallback": "Aparece depois de escolher um terminal. Só terminais com agente têm \"Enviar prompt\"; os demais têm \"Digitar sem Enter\". Pelo acesso remoto cada ação dispara o evento herdr do notify.",
+     "side": "left"
+    },
+    {
+     "id": "herdr-teclas",
+     "title": "Teclas de atalho",
+     "body": "Enter, Tab, setas, y e n vão direto ao terminal. Esc e Ctrl+C podem interromper o que ele faz, então pedem confirmação antes.",
+     "command": "herdr pane send-keys <pane> <tecla>",
+     "fallback": "Aparece depois de escolher um terminal na lista.",
+     "side": "left"
+    },
+    {
+     "id": "herdr-renomear",
+     "title": "Renomear o agente",
+     "body": "Dá um nome ao agente para achá-lo na lista; deixar vazio remove o nome.",
+     "fallback": "Só aparece para terminais com agente. Um terminal comum não pode ser renomeado por aqui.",
+     "side": "left"
+    }
+   ],
+   "previa": null
+  },
+  {
+   "pagina": "jobs",
+   "passos": [
+    {
+     "id": "tour-jobs",
+     "title": "Execuções do painel",
+     "body": "Cada ação disparada pelo painel (subir, atualizar, build, diagnóstico) roda como uma unit transitória e aparece aqui como um fio, com o log ao vivo. A unit sobrevive se o painel reiniciar.",
+     "command": "systemctl --user list-units \"hds-pjob-*\"",
+     "ref": "panel.md › Ações",
+     "side": "bottom"
+    },
+    {
+     "id": "jobs-estado",
+     "title": "Resumo",
+     "body": "Quantas execuções rodam, quantas falharam na última hora, o tamanho do histórico e o prefixo das units, que continuam se o painel reiniciar.",
+     "fallback": "Sem nenhuma execução a página mostra \"Nenhuma execução ainda\" e um fio parado. Dispare uma ação pelo painel, como Atualizar na Visão geral, e ela aparece aqui.",
+     "side": "bottom"
+    },
+    {
+     "id": "jobs-historico",
+     "title": "Histórico",
+     "body": "Todas as execuções, da mais nova à mais antiga, cada uma com o estado no fio. Na mesa, clicar escolhe a execução ao lado; no celular o log abre numa gaveta.",
+     "fallback": "O histórico aparece com a primeira execução. Dispare uma ação pelo painel.",
+     "side": "right"
+    },
+    {
+     "id": "jobs-execucao",
+     "title": "A execução escolhida",
+     "body": "O título, a primeira linha do comando, a fase quando a execução a declara (as revisões de PR: fila, fetch, checkout, revisão, publicação), quando começou, quanto levou e, se falhou, o código de saída. Marca também se a ação é exclusiva e bloqueia outras do ciclo.",
+     "fallback": "Este detalhe fica ao lado do histórico e só em tela larga (a partir de 1024 px). No celular, toque numa execução para abrir o log na gaveta.",
+     "side": "bottom"
+    },
+    {
+     "id": "jobs-terminal",
+     "title": "Abrir terminal",
+     "body": "Abre um shell na pasta onde a execução rodou e leva você à página Herdr com ele na mesa. Só aparece se a pasta estiver entre as permitidas do terminal; com HADES_TERMINAL desligada, o botão mostra como ligar.",
+     "fallback": "O botão só existe com uma execução escolhida e a pasta dela dentro das raízes do terminal.",
+     "side": "left"
+    },
+    {
+     "id": "jobs-interromper",
+     "title": "Interromper",
+     "body": "Para a execução que está rodando (systemctl --user stop da unit). Só aparece enquanto ela roda.",
+     "command": "systemctl --user stop hds-pjob-<id>",
+     "fallback": "O botão só existe enquanto uma execução está rodando. Com tudo concluído não há o que interromper.",
+     "side": "left"
+    },
+    {
+     "id": "jobs-fio",
+     "title": "O fio",
+     "body": "O estado da execução em uma linha: fiando enquanto roda, medido ao concluir e cortado, em vermelho, quando falha. O ponto do corte mostra o quanto ela andou antes de cair.",
+     "ref": "panel.md › Linguagem de componentes",
+     "fallback": "O fio aparece com a execução escolhida, em tela larga.",
+     "side": "bottom"
+    },
+    {
+     "id": "jobs-log",
+     "title": "O log",
+     "body": "A saída da execução num terminal, ao vivo enquanto roda. O arquivo e o código de saída ficam em logs/panel-jobs, na pasta de dados.",
+     "fallback": "O log fica ao lado do histórico, em tela larga. No celular ele abre na gaveta ao tocar na execução.",
+     "side": "top"
+    }
+   ],
+   "previa": null
+  },
+  {
+   "pagina": "logs",
+   "passos": [
+    {
+     "id": "tour-logs",
+     "title": "Logs do ambiente",
+     "body": "Um só lugar para ler o que os serviços, os builds, as units e os containers do projeto escrevem. A página só lê, exceto o botão de subir um serviço parado.",
+     "ref": "panel.md › Páginas",
+     "side": "bottom"
+    },
+    {
+     "id": "logs-categorias",
+     "title": "Categorias",
+     "body": "Serviços (logs do projeto), builds e ciclos (build, migrate, update, seed), processos (journalctl das units), containers (docker logs) e documentos (STATUS, notas). O número é quantas fontes cada uma tem; a escolha fica lembrada neste navegador.",
+     "side": "right"
+    },
+    {
+     "id": "logs-lista",
+     "title": "As fontes da categoria",
+     "body": "Cada linha é um log. Em Serviços o ponto diz se o serviço está ativo, subindo ou parado, serviço desligado fica apagado e \"N err\" conta os erros dos últimos 15 minutos. Clique para ler.",
+     "side": "right"
+    },
+    {
+     "id": "logs-filtro",
+     "title": "Filtrar",
+     "body": "Filtra a lista da categoria pelo nome, sem diferenciar maiúsculas. Trocar de categoria limpa o filtro.",
+     "side": "right"
+    },
+    {
+     "id": "logs-leitor",
+     "title": "O leitor",
+     "body": "Mostra o log escolhido e segue as linhas novas. Dá para filtrar, seguir e copiar. Quando o arquivo ainda não existe, o motivo costuma ser serviço que não subiu.",
+     "fallback": "O leitor aparece quando há uma fonte escolhida. Categoria sem fontes mostra só o aviso de que nada foi encontrado; suba a infra na Visão geral para os containers aparecerem.",
+     "side": "left"
+    },
+    {
+     "id": "logs-subir",
+     "title": "Subir um serviço parado",
+     "body": "Log de serviço que não existe quase sempre é serviço que não subiu. Se ele está ligado nas Configurações, o botão sobe só esse serviço.",
+     "fallback": "Esta faixa só aparece quando o serviço aberto está parado. Abra em Serviços um item com o ponto apagado; serviço desligado não ganha o botão, ligue-o antes em Configurações.",
+     "side": "bottom"
+    }
+   ],
+   "previa": null
+  },
+  {
+   "pagina": "loop",
+   "passos": [
+    {
+     "id": "tour-loop",
+     "title": "O loop de engenharia",
+     "body": "O estado do loop que leva spec até a PR e reconcilia os reviews. A página só lê: responder, liberar lock e retomar são feitos no terminal ou na página Claude. A frase do topo resume escalações, ações em 24 h, entregas, sessões e locks.",
+     "command": "/hades status",
+     "ref": "panel.md › Páginas",
+     "side": "bottom"
+    },
+    {
+     "id": "loop-escalacoes",
+     "title": "Escalações abertas",
+     "body": "Perguntas que o loop não decide sozinho e que esperam você, mais antigas primeiro, com a PR e há quanto tempo. O botão de copiar leva o /hades answer pronto para colar na página Claude.",
+     "command": "/hades answer <id>",
+     "fallback": "O card diz \"0 · tudo respondido\" quando não há escalação aberta. Uma aparece quando o loop pára numa decisão que é sua.",
+     "side": "bottom"
+    },
+    {
+     "id": "loop-prs",
+     "title": "PRs com atividade recente",
+     "body": "As PRs mexidas nas últimas 48 h como fios, um nó por rodada de review. Fio frouxo é PR com bloqueante aberto, esperando correção. À direita, o veredito da revisão local e há quanto tempo foi a última rodada.",
+     "fallback": "Sem PR mexida nas últimas 48 h o card diz isso. A lista vem das rodadas de review que o loop registra.",
+     "side": "right"
+    },
+    {
+     "id": "loop-acoes",
+     "title": "Comentários de review tratados",
+     "body": "Barras por hora, das últimas 24 h, com quantos comentários de review o loop tratou. A legenda separa corrigido, refutado, escalado e os demais vereditos.",
+     "fallback": "Sem ação nas últimas 24 h as barras ficam rasas e a legenda diz que não houve nenhuma.",
+     "side": "left"
+    },
+    {
+     "id": "loop-sessoes",
+     "title": "Sessões vivas",
+     "body": "Sessões do Claude Code vivas: o clone, há quanto tempo, a memória e os gates ou locks que cada uma segura. Serve para achar quem está ocupando o gate.",
+     "command": "hades gate-lock status",
+     "fallback": "Sem sessão viva o card diz \"Nenhuma sessão viva\".",
+     "side": "top"
+    },
+    {
+     "id": "loop-locks",
+     "title": "Locks de PR e deliver",
+     "body": "Os locks que impedem duas sessões de mexer na mesma PR. Ponto verde: há agente segurando. Âmbar: sem agente, provável lock preso, e o botão copia /hades locks para liberar.",
+     "command": "/hades locks",
+     "ref": "loop/ops.md",
+     "fallback": "Sem lock o card diz \"Nenhum lock\". Eles aparecem enquanto uma PR está em entrega.",
+     "side": "top"
+    }
+   ],
+   "previa": {
+    "available": true,
+    "loop": {
+     "escalations": [
+      {
+       "id": "exemplo-1",
+       "pr": 1,
+       "why": "Exemplo: o review pede trocar a abordagem do cache, e a spec não diz qual das duas vale.",
+       "askedAt": "@agora-1500000"
+      }
+     ],
+     "recentPrs": [
+      {
+       "pr": 1,
+       "rounds": 3,
+       "blocking": 1,
+       "review": "red",
+       "last": 1999998500
+      },
+      {
+       "pr": 2,
+       "rounds": 2,
+       "blocking": 0,
+       "review": "green",
+       "last": 1999989200
+      }
+     ],
+     "actionsByHour": [
+      {
+       "hoursAgo": 0
+      },
+      {
+       "hoursAgo": 1
+      },
+      {
+       "hoursAgo": 2,
+       "fixed": 1
+      },
+      {
+       "hoursAgo": 3
+      },
+      {
+       "hoursAgo": 4
+      },
+      {
+       "hoursAgo": 5,
+       "fixed": 2
+      },
+      {
+       "hoursAgo": 6
+      },
+      {
+       "hoursAgo": 7
+      },
+      {
+       "hoursAgo": 8
+      },
+      {
+       "hoursAgo": 9,
+       "fixed": 3
+      },
+      {
+       "hoursAgo": 10,
+       "fixed": 1
+      },
+      {
+       "hoursAgo": 11
+      },
+      {
+       "hoursAgo": 12
+      },
+      {
+       "hoursAgo": 13
+      },
+      {
+       "hoursAgo": 14,
+       "fixed": 2
+      },
+      {
+       "hoursAgo": 15,
+       "fixed": 4
+      },
+      {
+       "hoursAgo": 16,
+       "fixed": 1
+      },
+      {
+       "hoursAgo": 17
+      },
+      {
+       "hoursAgo": 18
+      },
+      {
+       "hoursAgo": 19,
+       "fixed": 1
+      },
+      {
+       "hoursAgo": 20
+      },
+      {
+       "hoursAgo": 21
+      },
+      {
+       "hoursAgo": 22,
+       "fixed": 2
+      },
+      {
+       "hoursAgo": 23,
+       "fixed": 1
+      }
+     ],
+     "verdicts24h": {
+      "fixed": 6,
+      "rebutted": 2,
+      "escalated": 1
+     },
+     "deliveries": {
+      "in-progress": 1,
+      "open": 2
+     }
+    },
+    "agents": [
+     {
+      "pid": 1,
+      "cwd": "~/projeto-exemplo",
+      "age": 2520,
+      "rss": 398458880,
+      "gates": [
+       "tsc"
+      ],
+      "locks": []
+     }
+    ],
+    "locks": [
+     {
+      "name": "pr-1-exemplo",
+      "agentPresent": true,
+      "mode": "deliver",
+      "age": 1080
+     },
+     {
+      "name": "pr-2-exemplo",
+      "agentPresent": false,
+      "mode": "deliver",
+      "age": 18000
+     }
+    ]
+   }
+  },
+  {
+   "pagina": "notify",
+   "passos": [
+    {
+     "id": "tour-notify",
+     "title": "Avisos do Hades",
+     "body": "Aqui você vê se o vigia que avisa dos eventos do ambiente está ativo, por quais canais ele fala e o que já enviou. Os dados vêm de /api/notify e atualizam a cada 10 s.",
+     "command": "hades notify status",
+     "ref": "panel.md › Notificações",
+     "side": "bottom"
+    },
+    {
+     "id": "notify-estado",
+     "title": "Resumo",
+     "body": "Vigia ativo, desligado ou parado, há quantos segundos foi o último ciclo, se está em silêncio agora, quantos avisos recentes há e se algum canal ou checagem está falhando.",
+     "command": "hades notify status",
+     "side": "bottom"
+    },
+    {
+     "id": "notify-canais",
+     "title": "Canais",
+     "body": "O vigia, o aviso no desktop, o celular (ntfy) e o horário de silêncio. Cada linha tem o estado com um ponto e uma frase do que isso significa.",
+     "ref": "notify.md",
+     "side": "right"
+    },
+    {
+     "id": "notify-vigia",
+     "title": "Vigia",
+     "body": "A unit que confere o ambiente e avisa mesmo com o painel fechado. Se estiver parada com a notificação ligada, a linha diz como religar.",
+     "command": "hades notify apply",
+     "ref": "notify.md",
+     "side": "right"
+    },
+    {
+     "id": "notify-desktop",
+     "title": "Desktop",
+     "body": "Aviso do sistema nesta máquina. Liga e desliga em Configurações.",
+     "side": "right"
+    },
+    {
+     "id": "notify-celular",
+     "title": "Celular",
+     "body": "O aviso chega pelo app ntfy, num tópico secreto que só aparece no painel local. Sem tópico a linha avisa que falta um para chegar ao celular.",
+     "command": "hades notify topic",
+     "ref": "notify.md",
+     "side": "right"
+    },
+    {
+     "id": "notify-silencio",
+     "title": "Silêncio",
+     "body": "A janela de horário em que o vigia não avisa. Sem horário, avisa a qualquer hora; durante a janela a linha mostra \"agora\".",
+     "side": "right"
+    },
+    {
+     "id": "notify-checagem",
+     "title": "Checagem com erro",
+     "body": "Quando uma fonte que o vigia confere falha, ela ganha uma linha aqui com a mensagem de erro.",
+     "fallback": "A linha só aparece quando uma checagem do vigia está falhando. Sem erro, ela não existe, e é o esperado.",
+     "side": "right"
+    },
+    {
+     "id": "notify-configurar",
+     "title": "Configurar",
+     "body": "Leva às Configurações já filtradas por notificações: ligar o vigia, os canais, o tópico do ntfy e o horário de silêncio. Lá também ficam os botões de testar.",
+     "command": "hades notify test",
+     "side": "left"
+    },
+    {
+     "id": "notify-historico",
+     "title": "Últimas notificações",
+     "body": "As 50 mais recentes, com a gravidade, o objeto, o texto e o resultado por canal (canal que falhou fica em vermelho). A lista é viva: o que chega entra no topo sem empurrar quem lê.",
+     "command": "hades notify test",
+     "fallback": "A lista fica vazia até o primeiro aviso. Em Configurações → Notificações use Testar notificação: o aviso de teste aparece aqui.",
+     "side": "left"
+    }
+   ],
+   "previa": null
+  },
+  {
+   "pagina": "onboard",
+   "passos": [
+    {
+     "id": "tour-onboard",
+     "title": "Preparar o Hades, recurso a recurso",
+     "body": "Cada recurso (acesso remoto, notificações, início automático, contas e loop) tem seus passos, com o estado e o comando de cada um. A página lê o mesmo estado do comando de terminal e da checagem do doctor.",
+     "command": "onboard.sh status",
+     "ref": "onboard.md",
+     "side": "bottom"
+    },
+    {
+     "id": "onboard-intro",
+     "title": "Escolher só marca",
+     "body": "Escolher um recurso não roda nada: os passos mostram o que fazer. O Hades só executa um passo com o seu ok; túnel público, login, sudo e tokens são seus e aparecem como comando. Comando com \"!\" na frente roda no Claude Code com o \"!\", porque pede terminal ou senha.",
+     "ref": "panel.md › Onboarding",
+     "side": "bottom"
+    },
+    {
+     "id": "onboard-fazer-tour",
+     "title": "Fazer o tour",
+     "body": "Reabre o tour de boas-vindas do painel (a visita pelas áreas principais), diferente deste, que explica a página. Ele grava \"visto\" ou \"pulado\" no onboarding.",
+     "side": "bottom"
+    },
+    {
+     "id": "onboard-resumo",
+     "title": "O que falta",
+     "body": "A linha resume quantos passos estão feitos e o que falta: escolher o que preparar, passos pendentes das features escolhidas e o tour. \"Verificar de novo\" mede tudo na hora.",
+     "command": "onboard.sh status",
+     "fallback": "O resumo aparece quando o servidor devolve o progresso do onboarding. Use \"Verificar de novo\" para medir.",
+     "side": "bottom"
+    },
+    {
+     "id": "onboard-recurso",
+     "title": "Um recurso",
+     "body": "O card mostra se o recurso foi escolhido, pulado ou ainda não escolhido, e quantos passos estão feitos. \"Escolher\" e \"Pular\" gravam a decisão, como o onboard.sh select e skip.",
+     "command": "onboard.sh select <recurso>",
+     "side": "right"
+    },
+    {
+     "id": "onboard-fio",
+     "title": "O fio de progresso",
+     "body": "Um nó por passo feito, na posição do passo. Medido quando não falta nada, frouxo quando o recurso foi escolhido e ainda tem passo pendente, parado quando não foi escolhido.",
+     "side": "bottom"
+    },
+    {
+     "id": "onboard-passo",
+     "title": "Um passo",
+     "body": "Nome, estado (feito, pendente ou não se aplica), quem faz (você ou o Hades) e uma nota do que a checagem encontrou. Passo pendente de recurso não escolhido fica quieto: não é urgente.",
+     "side": "top"
+    },
+    {
+     "id": "onboard-comando",
+     "title": "O comando do passo",
+     "body": "O comando exato, com botão de copiar. Passo já feito não mostra o comando.",
+     "ref": "onboard.md",
+     "fallback": "Só passo pendente que tem comando mostra este bloco. Escolha um recurso com passo pendente para vê-lo.",
+     "side": "top"
+    },
+    {
+     "id": "onboard-acoes",
+     "title": "Executar, marcar ou abrir a página",
+     "body": "\"Executar pelo Hades\" roda o passo depois de pedir confirmação (só no painel local). \"Marcar como feito\" vale para passo manual. \"Abrir a página\" leva ao painel onde o passo se faz. Pelo acesso remoto valem só escolher, pular e marcar; executar nunca.",
+     "ref": "panel.md › Onboarding",
+     "fallback": "Os botões variam por passo: passo já feito ou sem ação não mostra nenhum. Abra um passo pendente para vê-los.",
+     "side": "top"
+    }
+   ],
+   "previa": null
+  },
+  {
+   "pagina": "orchestration",
+   "passos": [
+    {
+     "id": "tour-orchestration",
+     "title": "Orquestração de agentes",
+     "body": "O orquestrador reparte um plano em agentes, cada um com a sua worktree, e junta o resultado numa consolidação. Esta página mostra quem está ativo, o que espera você e o que foi decidido sozinho. Os dados vêm do registro de agentes e se atualizam a cada 5 s.",
+     "command": "hades agent list",
+     "ref": "panel.md › Orquestração",
+     "side": "bottom"
+    },
+    {
+     "id": "orchestration-perguntas",
+     "title": "Perguntas ao dono",
+     "body": "Dúvidas que um agente deixou no questions.md e só você decide. \"Ler e responder\" abre o arquivo; o botão de copiar leva o comando de resposta. O agente segue com o que não depende da resposta.",
+     "command": "hades agent answer <agente> <Qn> \"<resposta>\"",
+     "ref": "panel.md › Orquestração",
+     "fallback": "O card só aparece com pergunta aberta. Um agente a abre escrevendo \"## Qn\" no questions.md da worktree dele.",
+     "side": "bottom"
+    },
+    {
+     "id": "orchestration-publicar",
+     "title": "Publicar o acompanhamento",
+     "body": "Gera a página do plano aprovado (agentes, PRs, escalações e consumo) como um arquivo offline, depois de o Cerberus conferir que nada sensível sai nela. Para publicar no Artifact, a sessão do Claude usa o comando mostrado e o Minos guarda o link, para atualizar sempre no mesmo lugar.",
+     "command": "hades minos publish orquestracao <plano.md>",
+     "ref": "minos.md",
+     "fallback": "Sem plano aprovado o botão avisa. Aprove um com hades agent plan-approve.",
+     "side": "bottom"
+    },
+    {
+     "id": "orchestration-agentes",
+     "title": "Agentes",
+     "body": "Um cartão por agente ativo, com o fio do estado: trabalhando, ocioso, esperando você ou fora do herdr. Quem espera por você vem primeiro. A pasta no resumo é onde cada agente deixa brief, perguntas, relatório e handoff.",
+     "command": "hades agent new",
+     "fallback": "Sem agente ativo o card ensina a alocar: hades agent new ou hades agent adopt.",
+     "side": "top"
+    },
+    {
+     "id": "orchestration-agente",
+     "title": "O cartão do agente",
+     "body": "Nome, modo, card, a branch e a PR, perguntas abertas e se o relatório está pronto. Os botões abrem Brief, Perguntas, Relatório e Handoff na lateral; o ícone abre o terminal do agente, e \"Abrir no Herdr\" leva ao painel dele. \"Abrir terminal\" abre um shell na worktree do agente e leva à página Herdr.",
+     "command": "hades agent list",
+     "fallback": "O cartão vem com o agente: aloque o primeiro com hades agent new.",
+     "side": "right"
+    },
+    {
+     "id": "orchestration-consolidacoes",
+     "title": "Consolidações",
+     "body": "A PR que junta as dos agentes para um gate único e um merge único. O ponto diz se a branch contém todas as PRs; a linha diz há quanto tempo foi conferida.",
+     "command": "hades consolidate verify",
+     "ref": "loop/consolidate.md",
+     "fallback": "Sem consolidação registrada o card diz isso. Ela nasce quando o orquestrador junta as PRs de vários agentes.",
+     "side": "top"
+    },
+    {
+     "id": "orchestration-decisoes",
+     "title": "Decisões autônomas",
+     "body": "O que o orquestrador decidiu sozinho pela opção recomendada, com a pergunta, a escolha e as alternativas. O nível de autonomia, que decide o que ele pode resolver sem você, fica em Configurações.",
+     "ref": "panel.md › Autonomia do orquestrador (Configurações e Orquestração)",
+     "fallback": "Com o nível 0 (\"Pergunta tudo\") nada é decidido sozinho e o card diz \"Nenhuma decisão autônoma\". Suba o nível em Configurações para ligar.",
+     "side": "top"
+    },
+    {
+     "id": "orchestration-encerrados",
+     "title": "Encerrados",
+     "body": "Os agentes concluídos ou arquivados ficam recolhidos aqui, com os arquivos deles ainda abertos para consulta.",
+     "fallback": "A seção só existe quando algum agente terminou ou foi arquivado.",
+     "side": "top"
+    }
+   ],
+   "previa": {
+    "reportsDir": ".design-sync-reports",
+    "agents": [
+     {
+      "mode": "impl",
+      "card": null,
+      "title": "Exemplo: item que espera uma decisão",
+      "worktree": "~/exemplo",
+      "branch": "exemplo/item-a",
+      "pr": null,
+      "pane": null,
+      "state": "active",
+      "questions": 1,
+      "openQuestions": [
+       "Q1 — qual abordagem de cache vale?"
+      ],
+      "reportDone": false,
+      "files": [
+       "brief",
+       "questions"
+      ],
+      "name": "exemplo-a",
+      "live": "blocked"
+     },
+     {
+      "mode": "impl",
+      "card": null,
+      "title": "Exemplo: item em andamento",
+      "worktree": "~/exemplo",
+      "branch": "exemplo/item-b",
+      "pr": 1,
+      "pane": null,
+      "state": "active",
+      "questions": 0,
+      "openQuestions": [],
+      "reportDone": false,
+      "files": [
+       "brief"
+      ],
+      "name": "exemplo-b",
+      "live": "working"
+     },
+     {
+      "mode": "impl",
+      "card": null,
+      "title": "Exemplo: item pronto",
+      "worktree": "~/exemplo",
+      "branch": "exemplo/item-c",
+      "pr": 2,
+      "pane": null,
+      "state": "active",
+      "questions": 0,
+      "openQuestions": [],
+      "reportDone": true,
+      "files": [
+       "brief",
+       "report"
+      ],
+      "name": "exemplo-c",
+      "live": "idle"
+     },
+     {
+      "mode": "impl",
+      "card": null,
+      "title": "",
+      "worktree": "~/exemplo",
+      "branch": "exemplo/item-d",
+      "pr": 3,
+      "pane": null,
+      "state": "done",
+      "questions": 0,
+      "openQuestions": [],
+      "reportDone": false,
+      "files": [
+       "brief",
+       "report"
+      ],
+      "name": "exemplo-d",
+      "live": "fora"
+     }
+    ],
+    "consolidations": [
+     {
+      "branch": "exemplo/consolidacao",
+      "members": [
+       1,
+       2,
+       3
+      ],
+      "verifyOk": true,
+      "verifiedAt": "@agora-1800000"
+     }
+    ],
+    "autonomy": {
+     "level": 1,
+     "label": "Decide o óbvio"
+    },
+    "decisions": [
+     {
+      "ts": "@agora-5400000",
+      "question": "Exemplo: qual nome dar ao novo arquivo?",
+      "level": 1,
+      "needed": 1,
+      "chosen": "O nome da convenção vizinha.",
+      "alternatives": [
+       "Um nome novo",
+       "Perguntar ao dono"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "pagina": "overview",
+   "passos": [
+    {
+     "id": "tour-overview",
+     "title": "Visão geral do ambiente",
+     "body": "O retrato do Hades agora: o estado do ambiente, o que está rodando, o que pede você e a saúde da última hora. Os dados vêm do snapshot que o painel atualiza sozinho; nada aqui precisa de recarga.",
+     "ref": "panel.md › Visão geral",
+     "side": "bottom"
+    },
+    {
+     "id": "overview-espera",
+     "title": "Espera por você",
+     "body": "Aparece quando algum agente do Herdr está bloqueado esperando uma resposta sua. \"Responder no Herdr\" abre os agentes parados; \"Ver no Argos\" abre o grafo deles.",
+     "fallback": "O bloco só aparece quando há agente bloqueado esperando resposta. Sem ninguém esperando, ele some; as perguntas abertas ficam em Orquestração.",
+     "side": "bottom"
+    },
+    {
+     "id": "overview-estado",
+     "title": "Estado e ações do ciclo",
+     "body": "A frase de estado com o que importa agora. Os botões mudam com o estado: parado oferece Subir, pausado oferece Retomar, e Atualizar, Pausar e Dados ficam ao lado. STATUS abre o STATUS.md; o ícone ao lado o regera. Só uma ação de ciclo roda por vez.",
+     "command": "run-hades",
+     "ref": "panel.md › Ações",
+     "side": "bottom"
+    },
+    {
+     "id": "overview-leituras",
+     "title": "Leituras",
+     "body": "Quatro números do ambiente: serviços prontos, memória do slice contra o teto, containers da infra e erros nos logs dos últimos 15 minutos. Cada leitura com seta leva à página do assunto.",
+     "ref": "panel.md › Visão geral",
+     "side": "bottom"
+    },
+    {
+     "id": "overview-agora",
+     "title": "Agora",
+     "body": "O que está vivo: execuções disparadas pelo painel, gates do gate-lock (rodando ou na fila) e agentes do Herdr trabalhando, cada um com o seu fio. As últimas execuções terminadas completam a lista. A linha inteira abre o alvo.",
+     "command": "hades gate-lock status",
+     "fallback": "O card aparece sempre; sem nada rodando ele diz \"Nada rodando agora\". Dispare uma ação (por exemplo Atualizar) para ver uma linha.",
+     "side": "right"
+    },
+    {
+     "id": "overview-atencao",
+     "title": "Atenção",
+     "body": "Só o que pede uma ação sua: serviço caído, endereço que não responde, aviso de versão nova. Lista vazia é o estado bom. Cada item leva direto à página que resolve.",
+     "fallback": "O card aparece sempre; sem pendência ele fica quase vazio, o que é bom sinal.",
+     "side": "left"
+    },
+    {
+     "id": "overview-hora",
+     "title": "Última hora",
+     "body": "Dois gráficos da última hora, alternados no seletor: Memória (slice de serviços, infra docker e o extra do projeto, com a linha do teto) e Saúde (serviços prontos, ativos e erros). Os pontos vêm do amostrador do painel.",
+     "fallback": "Com o Hades parado o gráfico diz \"Nada rodou na última hora\". Suba o ambiente e espere alguns minutos de amostras.",
+     "side": "top"
+    },
+    {
+     "id": "overview-ambiente",
+     "title": "Ambiente",
+     "body": "Três gavetas fechadas, para abrir só quando precisa: endereços do ambiente, diagnóstico e disco.",
+     "side": "left"
+    },
+    {
+     "id": "overview-enderecos",
+     "title": "Endereços",
+     "body": "Os endereços que o ambiente expõe e se cada um responde. Com o Hades parado todos aparecem apagados.",
+     "fallback": "A gaveta lista só os endereços que o projeto declara; sem nenhum, ela não tem o que mostrar.",
+     "side": "left"
+    },
+    {
+     "id": "overview-diagnostico",
+     "title": "Diagnóstico",
+     "body": "\"Rodar\" executa o doctor e mostra o que está errado, com a correção sugerida, e o que está certo. O resultado fica salvo; a gaveta diz há quanto tempo foi a última rodada.",
+     "command": "doctor.sh",
+     "ref": "doctor.md",
+     "side": "left"
+    },
+    {
+     "id": "overview-disco",
+     "title": "Disco",
+     "body": "Quanto cada categoria ocupa e quanto a limpeza libera. O botão de limpar só apaga o que é seguro (logs, histórico de Execuções, cache); imagens e worktrees ficam. Categorias irreversíveis pedem confirmação, com prévia do que sairia.",
+     "command": "clean.sh run",
+     "ref": "panel.md › Disco",
+     "fallback": "A gaveta mostra \"medindo…\" até a primeira medição terminar. Se ela nunca sai disso, o painel não conseguiu rodar o clean.sh.",
+     "side": "left"
+    }
+   ],
+   "previa": null
+  },
+  {
+   "pagina": "plugins",
+   "passos": [
+    {
+     "id": "tour-plugins",
+     "title": "Plugins da Hades",
+     "body": "Um plugin é um pacote que acrescenta configurações, passos de onboarding, checagens, páginas e rotas ao Hades. Esta página lista os pacotes da pasta de pacotes e deixa adicionar, atualizar, ligar e remover. Nada roda sem a sua confirmação.",
+     "command": "plugins.sh list",
+     "ref": "projects.md › Plugin do Hades",
+     "side": "bottom"
+    },
+    {
+     "id": "plugins-estado",
+     "title": "O estado desta instalação",
+     "body": "Diz qual plugin está ativo aqui, a versão do núcleo e o repositório do projeto. Só um plugin vale por instalação: o pacote cujo identity.repo é o remote do worktree. Os outros ficam guardados.",
+     "ref": "projects.md › Plugin do Hades",
+     "side": "bottom"
+    },
+    {
+     "id": "plugins-pacotes",
+     "title": "Os pacotes",
+     "body": "Um pacote por linha, lido da pasta de pacotes do Hades (GET /api/plugins). A lista é só leitura pelo acesso remoto; mudar plugin é pelo painel local.",
+     "command": "plugins.sh list",
+     "fallback": "A lista aparece sempre; sem pacote, ela mostra \"Nenhum plugin na pasta de pacotes\" e o núcleo roda sem plugin.",
+     "side": "top"
+    },
+    {
+     "id": "plugins-adicionar",
+     "title": "Adicionar por URL",
+     "body": "Clona o repositório fora da pasta de pacotes, sem hooks, e mostra uma prévia com o código que vai executar e o commit fixado. Só instala depois que você confere e confirma.",
+     "command": "plugins.sh add <url>",
+     "ref": "panel.md › Página Plugins",
+     "fallback": "O botão não aparece pelo acesso remoto, que é só leitura. Abra o painel local para adicionar.",
+     "side": "bottom"
+    },
+    {
+     "id": "plugins-pacote",
+     "title": "Um pacote",
+     "body": "Nome, repositório do projeto, URL do remote, branch e commit fixado, e a versão do núcleo que o pacote pede. Abaixo, o que ele acrescenta: configurações, passos, checagens, páginas, rotas e ações.",
+     "fallback": "Este card aparece quando houver pelo menos um pacote. Adicione o primeiro por URL.",
+     "side": "top"
+    },
+    {
+     "id": "plugins-estado-pacote",
+     "title": "Ligar e desligar",
+     "body": "O ponto e a palavra dizem se o pacote está ativo, desligado ou é de outro projeto. O interruptor, só no pacote desta instalação, reinstala o kit com o plugin e reinicia o painel, sempre depois de pedir confirmação.",
+     "command": "plugins.sh enable | disable",
+     "fallback": "O interruptor aparece só no pacote desta instalação e só no painel local.",
+     "side": "left"
+    },
+    {
+     "id": "plugins-avisos",
+     "title": "O que pede atenção",
+     "body": "Mudança local, commits não publicados, commits a atualizar e perfil inválido aparecem em destaque. Pacote com mudança local ou commit não publicado é recusado na remoção.",
+     "fallback": "Esta linha só aparece quando algum pacote tem aviso. Sem aviso, o pacote está limpo e atualizado.",
+     "side": "top"
+    },
+    {
+     "id": "plugins-acoes",
+     "title": "Atualizar e remover",
+     "body": "Atualizar mostra os commits, o resumo e o diff do que executa antes de aplicar. Remover desliga o plugin, apaga o pacote e pede para digitar o nome. As configurações salvas ficam.",
+     "command": "plugins.sh update <nome>",
+     "ref": "projects.md › Plugin do Hades",
+     "fallback": "Os botões aparecem junto de cada pacote, só no painel local.",
+     "side": "top"
+    },
+    {
+     "id": "plugins-comando",
+     "title": "No terminal",
+     "body": "Tudo o que a página faz tem comando equivalente. Ações que mudam o plugin ativo reiniciam o painel; páginas e rotas novas valem depois de recarregar.",
+     "command": "plugins.sh list | add <url> | update <nome> | enable | disable | remove <nome> --confirm <nome>",
+     "side": "top"
+    }
+   ],
+   "previa": {
+    "list": {
+     "ok": true,
+     "remote": false,
+     "version": "0.0.0",
+     "repo": "exemplo/projeto",
+     "packsRoot": "pasta-de-pacotes",
+     "packs": [
+      {
+       "name": "plugin-exemplo",
+       "repo": "exemplo/projeto",
+       "state": "ativo",
+       "mine": true,
+       "git": true,
+       "branch": "main",
+       "commit": "aaaaaaaaaaaa0000",
+       "url": "https://exemplo.invalid/plugin-exemplo.git",
+       "core": {
+        "state": "ok",
+        "core": ">=1"
+       },
+       "behind": 2,
+       "dirty": false,
+       "unpublished": 0,
+       "errors": [],
+       "adds": {
+        "keys": [],
+        "steps": [
+         {},
+         {}
+        ],
+        "checks": [
+         {}
+        ],
+        "doctor": true,
+        "pages": [
+         {
+          "label": "Página de exemplo"
+         }
+        ],
+        "routes": [
+         {}
+        ],
+        "actions": [
+         {}
+        ]
+       }
+      },
+      {
+       "name": "outro-plugin-exemplo",
+       "repo": "exemplo/outro-projeto",
+       "state": "outro-projeto",
+       "mine": false,
+       "git": true,
+       "branch": "main",
+       "commit": "bbbbbbbbbbbb0000",
+       "url": "https://exemplo.invalid/outro-plugin-exemplo.git",
+       "core": {
+        "state": "sem-core"
+       },
+       "behind": 0,
+       "dirty": true,
+       "unpublished": 1,
+       "errors": [],
+       "adds": {
+        "keys": [],
+        "steps": [
+         {}
+        ],
+        "checks": [],
+        "doctor": false,
+        "pages": [],
+        "routes": [],
+        "actions": []
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "pagina": "quality",
+   "passos": [
+    {
+     "id": "tour-quality",
+     "title": "Catálogo de regras de qualidade",
+     "body": "As regras que o Hades injeta no brief dos agentes. Aqui você liga e desliga regras, grupos e pacotes. A escolha vale para todos os projetos e só guarda o que difere do padrão.",
+     "command": "hades quality list",
+     "ref": "quality.md",
+     "side": "bottom"
+    },
+    {
+     "id": "quality-estado",
+     "title": "O resumo",
+     "body": "Quantas regras estão ligadas, quantas são bloqueantes, quantos pacotes estão ligados ou parciais, quantas regras você mudou e quantos conflitos há com o perfil do projeto.",
+     "side": "bottom"
+    },
+    {
+     "id": "quality-conflitos",
+     "title": "Conflitos com o projeto",
+     "body": "Quando o perfil do projeto contraria uma regra ligada, ela aparece aqui com o motivo. A regra continua ligada até você decidir; onde o projeto pede menos, vale o catálogo.",
+     "fallback": "Este card só aparece quando o perfil do projeto contraria alguma regra ligada. Sem conflito, ele fica fora da tela.",
+     "side": "bottom"
+    },
+    {
+     "id": "quality-pacotes",
+     "title": "Pacotes",
+     "body": "Um pacote reúne regras de um tema. O interruptor liga ou desliga todas de uma vez; mexer numa regra à parte deixa o pacote parcial. \"Filtrar\" mostra só as regras do pacote.",
+     "command": "hades quality packs",
+     "ref": "quality.md › Pacotes",
+     "fallback": "O card aparece quando o catálogo tem pacotes. Pacotes próprios entram pelo arquivo de pacotes do usuário (veja a referência).",
+     "side": "top"
+    },
+    {
+     "id": "quality-busca",
+     "title": "Buscar e filtrar",
+     "body": "A busca casa id, texto, grupo, severidade e tags, sem acento. Ao lado, o seletor de grupo (Linguagem, Framework, Práticas, Estilo, Testes, Banco) e o contador de quantas regras o filtro mostra.",
+     "side": "bottom"
+    },
+    {
+     "id": "quality-todas",
+     "title": "Ações em todas as regras",
+     "body": "Ligar todas, desligar todas (inclusive as bloqueantes) ou voltar ao padrão, que desfaz as suas escolhas. Desligar todas muda o que os agentes recebem em todo projeto.",
+     "command": "hades quality on --all | off --all | reset",
+     "side": "bottom"
+    },
+    {
+     "id": "quality-grupo",
+     "title": "Um grupo de regras",
+     "body": "Cada grupo mostra quantas regras estão ligadas e tem os botões para ligar ou desligar o grupo inteiro. Com filtro ativo, o botão age no grupo todo, não só nas linhas que a tela mostra.",
+     "command": "hades quality on --group <grupo>",
+     "fallback": "Os grupos aparecem quando a busca ou o filtro deixa alguma regra à vista.",
+     "side": "top"
+    },
+    {
+     "id": "quality-regra",
+     "title": "Uma regra",
+     "body": "O interruptor liga ou desliga a regra. A severidade (bloqueante, alta, média, baixa) hoje só ordena o bloco injetado no brief; quem barra de verdade é o Cerberus. \"Checagem sugerida\" é um comando que o agente pode rodar, o Hades não o roda sozinho.",
+     "command": "hades quality off <id>",
+     "ref": "quality.md",
+     "fallback": "A regra aparece quando a busca ou o filtro deixa alguma à vista. Limpe os filtros para vê-las.",
+     "side": "top"
+    },
+    {
+     "id": "quality-comando",
+     "title": "Onde fica e o terminal",
+     "body": "O arquivo de escolhas guarda só o que difere do padrão. No terminal, o hades quality faz o mesmo que a página.",
+     "command": "hades quality list | packs | on | off [--pack <id>] | reset",
+     "side": "top"
+    }
+   ],
+   "previa": null
+  },
+  {
+   "pagina": "queue",
+   "passos": [
+    {
+     "id": "tour-queue",
+     "title": "A fila de gates da máquina",
+     "body": "Gate é a checagem pesada antes da PR (build, lint, testes). A fila admite um de cada vez conforme a memória livre, para a máquina não travar. A página só lê o que o gate-lock grava.",
+     "command": "hades gate-lock status",
+     "ref": "panel.md › Fila de gates",
+     "side": "bottom"
+    },
+    {
+     "id": "queue-estado",
+     "title": "Resumo da fila",
+     "body": "Quantos gates rodam, quantos esperam (e há quanto tempo o mais antigo), a memória que os gates usam do orçamento, a memória livre contra a reserva e a carga da máquina. Fica vermelho quando a memória livre cai abaixo do mínimo para admitir gates.",
+     "command": "hades gate-lock status",
+     "side": "bottom"
+    },
+    {
+     "id": "queue-fila",
+     "title": "Fila agora",
+     "body": "Um fio por gate, em três colunas: esperando (fio frouxo), rodando (fio fiando, com memória, CPU e o passo atual contra a mediana do mesmo passo) e concluídos (fio cortado quando passou muito do tempo normal). A coluna vazia diz \"Ninguém na fila\".",
+     "command": "hades gate-lock run <tipo> --label <agente> -- <comando>",
+     "ref": "panel.md › Fila de gates",
+     "side": "top"
+    },
+    {
+     "id": "queue-visao",
+     "title": "Rio ou lista",
+     "body": "Alterna entre as colunas do rio e uma tabela com gate, estado, tempo, memória, CPU e passo. O número ao lado de \"Lista\" é a quantidade de gates na fila.",
+     "side": "left"
+    },
+    {
+     "id": "queue-memoria",
+     "title": "Memória da máquina",
+     "body": "A barra divide a memória usada entre gates, infraestrutura (containers e daemons), sobra de gate (processos que ficaram depois do fim) e o resto da máquina. O traço claro é a reserva que a fila exige para admitir um gate novo.",
+     "ref": "loop/gates.md",
+     "side": "top"
+    },
+    {
+     "id": "queue-grafico",
+     "title": "Gates simultâneos",
+     "body": "Quantos gates rodavam e quantos esperavam, minuto a minuto, na última hora. Serve para ver se a fila está congestionada ou só passou um pico.",
+     "side": "top"
+    },
+    {
+     "id": "queue-grafico-memoria",
+     "title": "Memória da fila",
+     "body": "A memória que os gates usaram contra a que sobrou livre na máquina, na última hora. Quando as duas linhas se aproximam, novos gates passam a esperar.",
+     "side": "top"
+    },
+    {
+     "id": "queue-historico",
+     "title": "Histórico da fila",
+     "body": "O journal do gate-lock, do mais novo ao mais antigo: entrou, admitido, começou, concluído, estourou o tempo ou abortado, com a reserva em GB e o resultado. Saída 137 ou 143 quer dizer que o teto de memória cortou o processo. O botão alterna entre 15 e 60 linhas.",
+     "command": "hades gate-lock status",
+     "fallback": "O histórico vem do journal do gate-lock. Sem nenhum gate rodado por aqui a tabela fica vazia; rode um com hades gate-lock run <tipo> --label <agente> -- <comando>.",
+     "side": "left"
+    },
+    {
+     "id": "queue-sequencias",
+     "title": "Sequências recentes",
+     "body": "Os últimos resumos de lint, build e teste: quantos passos tiveram, quando terminaram e o que falhou. Abra uma linha para ver o último passo.",
+     "fallback": "Sem resumos recentes, o card mostra \"Sem resumos recentes\". Os resumos aparecem depois que um gate do loop termina.",
+     "side": "left"
+    },
+    {
+     "id": "queue-fora",
+     "title": "Fora da fila",
+     "body": "Processos pesados que rodam sem passar pelo gate-lock e por isso furam a conta de memória dos gates. Para entrar na conta, rode o comando pelo gate-lock.",
+     "command": "hades gate-lock run <tipo> --label <agente> -- <comando>",
+     "fallback": "O card só aparece quando há processo pesado fora da fila. Se a máquina está limpa, ele não existe: é o estado bom.",
+     "side": "left"
+    },
+    {
+     "id": "queue-locks",
+     "title": "Locks do loop",
+     "body": "Entregas e revisões do loop que seguram um lock, com o tempo e se há agente vivo nele. Lock sem agente costuma ser preso; o link leva à página Loop para liberar.",
+     "ref": "panel.md › Fila de gates",
+     "fallback": "O card só aparece quando o loop tem lock aberto. Sem loop em andamento ele não existe.",
+     "side": "left"
+    },
+    {
+     "id": "queue-workers",
+     "title": "Workers",
+     "body": "As outras máquinas que rodam gates por ssh: rótulos, memória livre, fila e o aquecimento por chave. Worker fora do ar aparece como inacessível, com a última leitura em cache, e não trava a página. Item rodando lá fica na faixa Em worker remoto e não entra na memória local.",
+     "ref": "panel.md › Fila de gates",
+     "fallback": "O card só aparece com HADES_GATE_WORKERS preenchida. Sem worker configurado, todo gate roda local e não há o que mostrar.",
+     "side": "top"
+    },
+    {
+     "id": "queue-sem-amostrador",
+     "title": "Amostrador indisponível",
+     "body": "Quando o amostrador da fila não responde, a página cai para a lista crua dos tickets do gate-lock, só com estado e custo.",
+     "fallback": "Este card só substitui a página se o amostrador da fila estiver fora; com a fila normal você vê as seções acima.",
+     "side": "bottom"
+    }
+   ],
+   "previa": null
+  },
+  {
+   "pagina": "remote",
+   "passos": [
+    {
+     "id": "tour-remote",
+     "title": "Abrir o painel fora da máquina",
+     "body": "Publica o painel por um devtunnel próprio e cuida da chave de acesso e do widget Android. Tudo aqui só se controla pelo painel local; pelo acesso remoto a página só avisa isso.",
+     "command": "tunnel.sh panel-start",
+     "ref": "panel.md › Acesso remoto",
+     "side": "bottom"
+    },
+    {
+     "id": "remote-estado",
+     "title": "Resumo",
+     "body": "Se o painel abre fora da máquina, se já existe chave de acesso e se o widget tem token.",
+     "fallback": "Este resumo faz parte da tela do painel local. Você está no acesso remoto: abra o painel na máquina para controlar o túnel.",
+     "side": "bottom"
+    },
+    {
+     "id": "remote-tunel",
+     "title": "Túnel do painel",
+     "body": "O devtunnel que expõe o painel, com o estado em palavra (no ar, parado, nunca publicado). Ele vence 30 dias depois de criado, e publicar de novo cria outro.",
+     "command": "tunnel.sh panel-status",
+     "ref": "panel.md › Acesso remoto",
+     "fallback": "Esta seção faz parte da tela do painel local. Pelo acesso remoto o túnel e a chave não se controlam.",
+     "side": "right"
+    },
+    {
+     "id": "remote-url",
+     "title": "Endereço do túnel",
+     "body": "A URL pública do painel, com botão de copiar. Quem abre entra com a conta do GitHub dona do túnel e cola a chave de acesso.",
+     "command": "tunnel.sh panel-url",
+     "fallback": "A URL só existe depois de publicar o painel uma vez. Use o botão Publicar painel (ou tunnel.sh panel-start no terminal).",
+     "side": "right"
+    },
+    {
+     "id": "remote-acoes",
+     "title": "Publicar, parar e reler",
+     "body": "Publicar painel cria o túnel se faltar e sobe a unit. Com o túnel no ar, Reler URL confere o endereço e Parar fecha o acesso (URL e chave voltam ao publicar de novo). Cada ação pede confirmação.",
+     "command": "tunnel.sh panel-start",
+     "fallback": "Os botões fazem parte da tela do painel local.",
+     "side": "right"
+    },
+    {
+     "id": "remote-travas",
+     "title": "As três travas",
+     "body": "Quem entra passa pela conta do GitHub dona do túnel, pela chave de acesso (vale 30 dias neste navegador; oito erros em 10 min bloqueiam novas tentativas) e só muda túnel e chave no painel local.",
+     "ref": "panel.md › Acesso remoto",
+     "fallback": "Estas linhas fazem parte da tela do painel local.",
+     "side": "right"
+    },
+    {
+     "id": "remote-chave",
+     "title": "Chave de acesso",
+     "body": "A chave que o navegador remoto cola na primeira visita. Ela fica oculta; o olho mostra e o botão copia. Trocar a chave derruba as sessões remotas. Ela nasce ao publicar o painel.",
+     "command": "tunnel.sh panel-url",
+     "fallback": "A seção faz parte da tela do painel local. Sem chave ainda, ela mostra \"Sem chave ainda\" e passa a existir ao publicar.",
+     "side": "left"
+    },
+    {
+     "id": "remote-widget",
+     "title": "Widget Android",
+     "body": "Um widget no celular que lê agentes, perguntas e eventos recentes sem abrir o painel. Três peças: o token, o túnel do widget e o APK.",
+     "ref": "panel.md › Acesso remoto",
+     "fallback": "Este bloco faz parte da tela do painel local.",
+     "side": "top"
+    },
+    {
+     "id": "remote-token",
+     "title": "Token do widget",
+     "body": "Dá ao widget leitura só de /api/widget. O token aparece uma vez, ao gerar: copie na hora, o servidor guarda só o hash. Gerar outro invalida o anterior; Revogar faz o widget parar de atualizar.",
+     "fallback": "Esta seção faz parte da tela do painel local.",
+     "side": "top"
+    },
+    {
+     "id": "remote-widget-tunel",
+     "title": "Túnel do widget",
+     "body": "Um túnel anônimo, só na porta do widget: o token é a única autenticação, então o acesso vence e é renovado no terminal. Mostra a URL a colar no widget e quando o acesso vence.",
+     "command": "tunnel.sh widget-create",
+     "ref": "panel.md › Acesso remoto",
+     "fallback": "Esta seção faz parte da tela do painel local. Sem URL, a seção mostra os comandos tunnel.sh widget-create e widget-publish-cmds.",
+     "side": "top"
+    },
+    {
+     "id": "remote-apk",
+     "title": "APK do widget",
+     "body": "Baixa o aplicativo do widget no celular ou o gera aqui no painel. É o mesmo cartão da Visão geral.",
+     "fallback": "Este bloco faz parte da tela do painel local.",
+     "side": "top"
+    }
+   ],
+   "previa": null
+  },
+  {
+   "pagina": "reviews",
+   "passos": [
+    {
+     "id": "tour-reviews",
+     "title": "Revisão de PRs",
+     "body": "Revise PRs de terceiros daqui: marque quantas quiser, escolha como revisar e acompanhe. Cada revisão roda numa sessão claude -p por PR, em paralelo, num worktree descartável (sem build nem teste). A frase do topo resume o que roda, o histórico e o custo.",
+     "command": "/hades review --pr <N>",
+     "ref": "panel.md › Revisões",
+     "side": "bottom"
+    },
+    {
+     "id": "reviews-prs",
+     "title": "PRs",
+     "body": "A lista de PRs abertas do repositório, para marcar quais revisar (quantas quiser; o teto de revisões ao mesmo tempo vem das Configurações e as demais esperam na fila). A mesma lista do seletor da página Branch e PRs.",
+     "ref": "panel.md › Seletor de PRs",
+     "fallback": "A lista vem do GitHub pelo gh. Sem o gh autenticado ou sem PR aberta ela fica vazia: confira com gh auth status.",
+     "side": "right"
+    },
+    {
+     "id": "reviews-como",
+     "title": "Como revisar",
+     "body": "/review-pr é uma sessão que revisa sozinha (rápido, barato); /review-agents usa subagentes em paralelo e depois a coerência (mais profundo e bem mais caro). Escolha Opus ou Sonnet e o esforço. \"Publicar nas PRs\" comenta no GitHub, só comentário, nunca aprova nem pede mudanças. Desligado, o relatório fica só aqui.",
+     "command": "/hades review --pr <N> --deep",
+     "ref": "panel.md › Revisões",
+     "side": "left"
+    },
+    {
+     "id": "reviews-curso",
+     "title": "Em curso",
+     "body": "As revisões rodando agora, cada uma com a fase (na fila, buscando a PR, preparando o worktree, revisando, publicando), o fio do andamento e a execução para ver o log. Acima do teto de revisões ao mesmo tempo, as demais esperam na fila.",
+     "fallback": "O card só aparece com revisão rodando. Marque PRs e clique em Revisar para ver uma.",
+     "side": "top"
+    },
+    {
+     "id": "reviews-loop",
+     "title": "Loop de revisão",
+     "body": "O estado do loop (rodando, pausado pelo limite de uso ou parado) e as últimas rodadas: quantas PRs revisou e pulou, o custo e os tokens, e o % das janelas de 5 h e semanal antes e depois de cada uma. O loop revisa só as PRs de head novo, de tempos em tempos.",
+     "command": "/hades review --loop --every 30m",
+     "ref": "review.md › Loop de revisão",
+     "fallback": "O card só aparece com um loop rodando ou com rodadas gravadas. Inicie um com hades review --loop; para parar, hades review loop stop.",
+     "side": "top"
+    },
+    {
+     "id": "reviews-fase",
+     "title": "Fase da revisão",
+     "body": "Onde a revisão está agora: na fila (esperando vaga, acima do teto de revisões ao mesmo tempo), buscando a PR, preparando o worktree, revisando ou publicando. O prazo do preparo só começa a contar quando ela sai da fila.",
+     "fallback": "A fase aparece em cada revisão rodando. Marque PRs e clique em Revisar para ver uma.",
+     "side": "top"
+    },
+    {
+     "id": "reviews-historico",
+     "title": "Histórico",
+     "body": "As 20 últimas revisões terminadas, da mais recente para a mais antiga. É daqui que saem a frase de estado e o custo do topo.",
+     "fallback": "Sem revisão terminada o card diz \"Nenhuma revisão terminada ainda\". Marque PRs e clique em Revisar.",
+     "side": "top"
+    },
+    {
+     "id": "reviews-linha",
+     "title": "Uma revisão",
+     "body": "A PR, o comando, o modelo e o esforço, o veredito (bloqueia, pede ajustes ou aprova) com as contagens de bloqueantes, importantes e in-line, se foi publicada, o custo e a duração. Os botões abrem o relatório, a execução e a PR no GitHub. O custo é o equivalente em API.",
+     "fallback": "Cada linha aparece quando existe uma revisão terminada; sem nenhuma, não há o que explicar.",
+     "side": "top"
+    }
+   ],
+   "previa": {
+    "items": [
+     {
+      "cmd": "review-pr",
+      "model": "opus",
+      "effort": "medium",
+      "report": false,
+      "job": null,
+      "url": null,
+      "author": "pessoa-exemplo",
+      "id": "exemplo-1",
+      "pr": 1,
+      "title": "Exemplo: limite de tempo na chamada externa",
+      "state": "ok",
+      "verdict": "yellow",
+      "blocking": 0,
+      "important": 2,
+      "inline": 3,
+      "post": true,
+      "posted": true,
+      "costUsd": 0.42,
+      "durationMs": 240000,
+      "tokens": {
+       "input": 12000,
+       "output": 3000,
+       "cacheRead": 480000,
+       "cacheWrite": 21000
+      },
+      "started": 1999997300
+     },
+     {
+      "cmd": "review-agents",
+      "model": "opus",
+      "effort": "medium",
+      "report": false,
+      "job": null,
+      "url": null,
+      "author": "pessoa-exemplo",
+      "id": "exemplo-2",
+      "pr": 2,
+      "title": "Exemplo: cache de preços",
+      "state": "ok",
+      "verdict": "red",
+      "blocking": 1,
+      "important": 1,
+      "inline": 4,
+      "post": false,
+      "posted": false,
+      "costUsd": 2.1,
+      "durationMs": 660000,
+      "tokens": {
+       "input": 40000,
+       "output": 9000,
+       "cacheRead": 1900000,
+       "cacheWrite": 80000
+      },
+      "started": 1999982000
+     },
+     {
+      "cmd": "review-pr",
+      "model": "opus",
+      "effort": "medium",
+      "report": false,
+      "job": null,
+      "url": null,
+      "author": "pessoa-exemplo",
+      "id": "exemplo-3",
+      "pr": 3,
+      "title": "Exemplo: ajuste de texto",
+      "state": "falhou",
+      "error": "a sessão terminou sem relatório",
+      "post": false,
+      "posted": false,
+      "started": 1999910000
+     }
+    ]
+   }
+  },
+  {
+   "pagina": "usage",
+   "passos": [
+    {
+     "id": "tour-usage",
+     "title": "Consumo de tokens",
+     "body": "Quanto as sessões do Claude consumiram, por papel, agente e dia. O custo é o equivalente em API (estimativa), não a cobrança da sua assinatura. A conta sai dos transcripts do Claude Code.",
+     "command": "hades usage",
+     "ref": "panel.md › Consumo",
+     "side": "bottom"
+    },
+    {
+     "id": "usage-resumo",
+     "title": "Resumo da janela",
+     "body": "O custo por dia, a diferença sobre a linha de base, os dias da janela, os turnos e há quanto tempo o cálculo foi feito. A nota abaixo explica o que entrou na conta.",
+     "command": "hades usage --days 7",
+     "fallback": "Enquanto o primeiro cálculo roda a página mostra \"Calculando o consumo…\" (leva alguns segundos). Se /api/usage não responde, aparece \"Consumo indisponível\" com o botão para tentar de novo.",
+     "side": "bottom"
+    },
+    {
+     "id": "usage-acoes",
+     "title": "Recalcular e gravar a linha de base",
+     "body": "Recalcular refaz a conta agora, sem esperar os 15 s da atualização. Gravar linha de base guarda a janela atual como referência; as próximas leituras comparam com ela (pede confirmação).",
+     "command": "hades usage --baseline",
+     "fallback": "Os botões vêm junto com o resumo, que só aparece depois do primeiro cálculo.",
+     "side": "bottom"
+    },
+    {
+     "id": "usage-janelas",
+     "title": "Janelas do plano",
+     "body": "O % já usado das janelas de 5 h e semanal, lido do statusLine do Claude Code, com a hora em que cada uma renova e há quanto tempo foi medido. As colunas ~% das tabelas abaixo são estimadas por calibração, nunca medidas.",
+     "command": "hades usage sample",
+     "ref": "limites.md",
+     "fallback": "Sem amostras o card explica como ligar a coleta (colocar hades usage sample no statusLine); a Hades não mostra número sem medida.",
+     "side": "bottom"
+    },
+    {
+     "id": "usage-leituras",
+     "title": "As quatro leituras",
+     "body": "Custo por dia contra a linha de base; polling (turnos que só esperavam) contra o limite de 5%; contexto médio dos agentes contra 200k tokens por turno; e reescrita de cache depois de pausa (não a reescrita de comando do rtk no auto mode: uma Bash por resposta, em loop/tokens.md). A barra é o valor, o traço é a referência, e passar dela troca o tom.",
+     "ref": "loop/tokens.md",
+     "fallback": "As leituras aparecem junto com o resumo, depois do primeiro cálculo.",
+     "side": "bottom"
+    },
+    {
+     "id": "usage-papel",
+     "title": "Por papel",
+     "body": "Sessões, custo, parte do custo, polling e contexto (médio e máximo) por papel: implementação, spec, consolidação, revisão, orquestrador e interativa. Mostra quem pesa mais e onde o polling passa do limite.",
+     "command": "hades usage --json",
+     "fallback": "A tabela vem do cálculo de consumo; sem ele a página não mostra este card.",
+     "side": "top"
+    },
+    {
+     "id": "usage-dia",
+     "title": "Por dia",
+     "body": "Uma coluna por dia: o custo útil embaixo e o polling por cima, em âmbar. O rótulo aparece só no dia mais caro e em hoje; passe o mouse ou foque uma coluna para ver o valor.",
+     "fallback": "Sem dias na janela o card diz \"Sem dias na janela\". Em tela estreita ele desce para baixo da tabela por papel.",
+     "side": "left"
+    },
+    {
+     "id": "usage-estimado",
+     "title": "Estimado × real",
+     "body": "Para cada unidade de um plano aprovado, a faixa provável de custo (p25 a p75, traço na mediana) e o custo real. O marcador muda de tom ao passar do p75, e acima do limite maior o orquestrador para e pergunta ao dono.",
+     "command": "hades moirai plan",
+     "ref": "panel.md › Moirai: Estimado × real",
+     "fallback": "O card só aparece quando algum plano aprovado tem a seção \"## Estimativa\". Sem plano da Moirai ele não existe; aprove um plano com estimativa pela Orquestração.",
+     "side": "top"
+    },
+    {
+     "id": "usage-agentes",
+     "title": "Agentes",
+     "body": "Os 25 agentes mais caros do herdr na janela, com papel, modelos, custo, turnos, contexto e o custo de polling. Contexto acima de 200k aparece em âmbar: cada turno relê demais.",
+     "command": "hades usage --json",
+     "fallback": "Sem agente do herdr na janela o card diz \"Nenhum agente na janela\".",
+     "side": "top"
+    }
+   ],
+   "previa": null
+  }
+ ]
+}
