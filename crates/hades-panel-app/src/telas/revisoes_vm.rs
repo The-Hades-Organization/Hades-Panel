@@ -1,10 +1,12 @@
 //! View-model da tela Revisões (`kit/panel/ui/pages/reviews.tsx`), sem gpui: em curso, histórico e o loop de
-//! revisão, sobre `reviews` e `reviews_loop` de `hades_panel_core::revisoes`.
+//! revisão, sobre `reviews` e `reviews_loop` de `hades_panel_core::revisoes`, e o formulário "Como revisar" com o
+//! lote (uma ação `review` por PR, dividida pelo teto de paralelismo).
 
 use hades_ui::components::FioState;
 use serde_json::Value;
 
 use super::orquestracao_vm::quando;
+use crate::acoes::Pedido;
 use crate::vm::{Tom, plural};
 
 fn texto(v: &Value, k: &str) -> String {
@@ -161,6 +163,8 @@ pub struct Revisao {
     pub relatorio: bool,
     pub url: Option<String>,
     pub em_curso: bool,
+    /// O job do painel que roda a revisão ("Ver a execução").
+    pub job: Option<String>,
 }
 
 impl Revisao {
@@ -203,6 +207,7 @@ impl Revisao {
             relatorio: sim(r, "report"),
             url: Some(texto(r, "url")).filter(|s| !s.is_empty()),
             em_curso: texto(r, "state") == "rodando",
+            job: Some(texto(r, "job")).filter(|s| !s.is_empty()),
         }
     }
 }
@@ -289,6 +294,10 @@ pub struct Revisoes {
     pub historico: Vec<Revisao>,
     pub linha: String,
     pub loop_: Option<Loop>,
+    /// Teto de revisões ao mesmo tempo (`maxParallel`); 0 quando a rota não diz.
+    pub max_paralelo: usize,
+    /// Padrões do formulário (`defaults` de Configurações → Revisão de PR alheia).
+    pub padrao: Formulario,
 }
 
 impl Revisoes {
@@ -313,8 +322,166 @@ impl Revisoes {
             historico,
             linha,
             loop_: Loop::de(loop_),
+            max_paralelo: max,
+            padrao: Formulario::de_padroes(&reviews["defaults"]),
         }
     }
+}
+
+/// `REVIEW_CMD` (`reviews.tsx:9-10`): comando, rótulo e a dica.
+pub const COMANDOS: [(&str, &str, &str); 2] = [
+    (
+        "review-pr",
+        "/review-pr",
+        "Uma sessão revisa sozinha. Rápido e barato.",
+    ),
+    (
+        "review-agents",
+        "/review-agents",
+        "Subagentes review-* em paralelo, depois a coerência. Mais profundo e bem mais caro.",
+    ),
+];
+/// Modelos: valor e rótulo.
+pub const MODELOS: [(&str, &str); 2] = [("opus", "Opus"), ("sonnet", "Sonnet")];
+/// `EFFORT` (`reviews.tsx:12`), com o rótulo capitalizado do `Segmented`.
+pub const ESFORCOS: [(&str, &str); 3] = [("low", "Baixo"), ("medium", "Médio"), ("high", "Alto")];
+
+/// O formulário "Como revisar".
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Formulario {
+    pub cmd: String,
+    pub modelo: String,
+    pub esforco: String,
+    pub publicar: bool,
+}
+
+impl Formulario {
+    /// `review-pr`, sem publicar, e modelo e esforço de `defaults`.
+    pub fn de_padroes(d: &Value) -> Self {
+        let modelo = texto(d, "model");
+        let esforco = texto(d, "effort");
+        Self {
+            cmd: "review-pr".into(),
+            modelo: if modelo.is_empty() {
+                "opus".into()
+            } else {
+                modelo
+            },
+            esforco: if esforco.is_empty() {
+                "medium".into()
+            } else {
+                esforco
+            },
+            publicar: false,
+        }
+    }
+
+    /// `howLine` do formulário: "/review-pr · Opus · esforço médio".
+    pub fn como(&self) -> String {
+        como(&serde_json::json!({ "cmd": self.cmd, "model": self.modelo, "effort": self.esforco }))
+    }
+
+    pub fn dica_cmd(&self) -> &'static str {
+        COMANDOS
+            .iter()
+            .find(|(c, ..)| *c == self.cmd)
+            .map_or("", |(.., d)| *d)
+    }
+
+    /// O pedido da ação `review` de uma PR (`POST /api/action {action:'review', cmd, model, effort, post, pr}`).
+    pub fn pedido(&self, pr: u64) -> Pedido {
+        Pedido::new("review")
+            .arg("cmd", self.cmd.as_str())
+            .arg("model", self.modelo.as_str())
+            .arg("effort", self.esforco.as_str())
+            .arg("post", self.publicar)
+            .arg("pr", pr.to_string())
+    }
+
+    /// O botão: "Revisar 2 PRs e publicar".
+    pub fn rotulo(&self, n: usize) -> String {
+        let base = if n > 0 {
+            format!("Revisar {}", plural(n, "PR", "PRs"))
+        } else {
+            "Revisar".into()
+        };
+        if self.publicar {
+            format!("{base} e publicar")
+        } else {
+            base
+        }
+    }
+
+    /// A confirmação única do lote (`launch`, `reviews.tsx:263-268`): título e descrição.
+    pub fn confirmacao(&self, nums: &[u64], lote: Option<&str>) -> (String, String) {
+        let lista: Vec<String> = nums.iter().map(|n| format!("#{n}")).collect();
+        let mut d = format!(
+            "{}. Uma sessão claude -p por PR, num worktree descartável (sem build nem teste); acima do teto de revisões ao mesmo tempo, as demais esperam na fila e rodam quando abre vaga.",
+            self.como()
+        );
+        if let Some(l) = lote {
+            d.push_str(&format!(" Agora: {l}."));
+        }
+        d.push_str("\n\n");
+        d.push_str(if self.publicar {
+            "Publica um review por PR, só comentário (nunca aprova nem pede mudanças), in-line e com resumo."
+        } else {
+            "Não publica: o relatório fica só aqui."
+        });
+        (format!("Revisar {}?", lista.join(" ")), d)
+    }
+}
+
+/// `dividirLote` (`reviews.tsx:60`): quantas entram já e quantas esperam vaga; sem teto conhecido não divide.
+pub fn dividir_lote(n: usize, max_paralelo: usize, rodando: usize) -> Option<(usize, usize)> {
+    if max_paralelo == 0 {
+        return None;
+    }
+    let entram = n.min(max_paralelo.saturating_sub(rodando));
+    Some((entram, n - entram))
+}
+
+/// `resumoLote` (`reviews.tsx:65`): só quando alguma fica na fila.
+pub fn resumo_lote(n: usize, max_paralelo: usize, rodando: usize) -> Option<String> {
+    match dividir_lote(n, max_paralelo, rodando) {
+        Some((entram, fila)) if fila > 0 => Some(format!(
+            "{entram} entram já, {} na fila",
+            plural(fila, "fica", "ficam")
+        )),
+        _ => None,
+    }
+}
+
+/// A linha das selecionadas: "#1 #2 · 2 selecionadas · até 3 em paralelo", ou o convite a marcar.
+pub fn linha_selecao(nums: &[u64], max_paralelo: usize) -> String {
+    let teto = if max_paralelo > 0 {
+        format!(" · até {max_paralelo} em paralelo")
+    } else {
+        String::new()
+    };
+    if nums.is_empty() {
+        return format!("Marque as PRs na lista{teto}.");
+    }
+    let lista: Vec<String> = nums.iter().map(|n| format!("#{n}")).collect();
+    format!(
+        "{} · {}{teto}",
+        lista.join(" "),
+        plural(nums.len(), "selecionada", "selecionadas")
+    )
+}
+
+/// O aviso do fim do lote: quantas iniciaram e o que fica na fila.
+pub fn aviso_lote(ok: usize, lote: Option<&str>) -> (String, String) {
+    let titulo = if ok == 1 {
+        "1 revisão iniciada".to_owned()
+    } else {
+        format!("{ok} revisões iniciadas")
+    };
+    let d = match lote {
+        Some(l) => format!("{l}. Acompanhe em Em curso."),
+        None => "Acompanhe em Em curso.".to_owned(),
+    };
+    (titulo, d)
 }
 
 #[cfg(test)]
