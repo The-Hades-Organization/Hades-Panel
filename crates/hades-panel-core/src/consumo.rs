@@ -1,9 +1,14 @@
-//! Rotas `usage` e `limits` (`panel/routes-misc.ts:201-225`, `lib/limites-aviso.ts:32`).
+//! Rotas `usage` e `limits` (`panel/routes-misc.ts:201-225`, `lib/limites-aviso.ts:32`) e os cartões da Moirai que a
+//! página Consumo mostra além do relatório (`moirai_core::consumo`: acompanhamento × decisão, contexto fixo e sessões
+//! reaproveitadas × novas).
 
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
+use moirai_core::consumo::{CacheDeLinhas, CartoesDoConsumo, LeituraDoConsumo};
 use moirai_core::limits::{Atuais, JANELAS, chaves, medidas, renova};
+use moirai_core::real::default_projects_dir;
+use moirai_core::transcripts::GuardRules;
 use serde_json::{Map, Value, json};
 
 use crate::PanelEnv;
@@ -62,6 +67,42 @@ fn usage_at(env: &PanelEnv, vivo: &dyn Vivo, now_s: f64) -> Value {
         vivo.coletar_consumo(&hades_core::paths::skill_root(env.env()), days);
     }
     json!({ "data": data, "age": age.map_or(Value::Null, js_num), "refreshing": stale })
+}
+
+/// A janela dos cartões: `days` do relatório, senão `HADES_USAGE_DAYS`, senão 7.
+pub fn dias_da_janela(env: &PanelEnv, relatorio: &Value) -> u32 {
+    if let Some(d) = relatorio
+        .get("days")
+        .and_then(Value::as_f64)
+        .filter(|d| *d >= 1.0)
+    {
+        return d as u32;
+    }
+    config_values(env)
+        .get("HADES_USAGE_DAYS")
+        .and_then(|d| d.trim().parse().ok())
+        .filter(|d| *d >= 1)
+        .unwrap_or(7)
+}
+
+/// Os três cartões da Moirai lidos dos transcripts de `~/.claude/projects`, com os agentes dos registros do painel.
+/// Lê muitos arquivos (o `cache` poupa o que não mudou): chame no executor de fundo.
+pub fn cartoes_moirai(env: &PanelEnv, dias: u32, cache: &mut CacheDeLinhas) -> CartoesDoConsumo {
+    let e = env.env();
+    let regras = GuardRules::load(e).unwrap_or_else(|_| GuardRules::embedded());
+    let registros = crate::orquestracao::registries(env);
+    let skill = hades_core::paths::skill_root(e);
+    let projetos = default_projects_dir(e);
+    LeituraDoConsumo {
+        projects_dir: &projetos,
+        registros: &registros,
+        home: &e.home(),
+        skill_dir: Some(&skill),
+        regras: &regras,
+        agora_ms: now_s() * 1000.0,
+        dias,
+    }
+    .ler(cache)
 }
 
 /// `painelDeLimites` (`limites-aviso.ts:32`).

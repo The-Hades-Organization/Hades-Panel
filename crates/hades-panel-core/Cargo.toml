@@ -8,8 +8,10 @@ repository.workspace = true
 [dependencies]
 hades-core.workspace = true
 jiff = "0.2"
-moirai-core = { git = "https://github.com/The-Hades-Organization/Moirai", tag = "v0.1.1" }
+minos-core.workspace = true
+moirai-core.workspace = true
 regex = "1"
+sha2 = "0.10"
 serde_json.workspace = true
 
 [lints]

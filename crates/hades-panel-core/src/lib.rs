@@ -4,9 +4,11 @@ pub mod ambiente;
 pub mod amostra;
 pub mod config;
 pub mod consumo;
+pub mod disco;
 pub mod docs;
 pub mod env;
 pub mod fila;
+pub mod github;
 pub mod herdr;
 pub mod jobs;
 pub mod leitura;
@@ -14,6 +16,7 @@ pub mod logs;
 pub mod orquestracao;
 pub mod qualidade;
 pub mod revisoes;
+pub mod rtk;
 pub mod vivo;
 
 #[cfg(test)]

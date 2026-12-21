@@ -2793,6 +2793,7 @@ dependencies = [
  "hades-ui",
  "minos-app",
  "moirai-app",
+ "moirai-core",
  "serde_json",
  "thanatos-app",
 ]
@@ -2812,9 +2813,11 @@ version = "0.1.1"
 dependencies = [
  "hades-core",
  "jiff",
+ "minos-core",
  "moirai-core",
  "regex",
  "serde_json",
+ "sha2 0.10.9",
 ]
 
 [[package]]
@@ -3972,8 +3975,7 @@ dependencies = [
 
 [[package]]
 name = "moirai-app"
-version = "0.1.1"
-source = "git+https://github.com/The-Hades-Organization/Moirai?tag=v0.1.1#d493322f4d0c87ed745159ac452693c1ba83f2dc"
+version = "0.2.0"
 dependencies = [
  "gpui-component",
  "gpui-pre",
@@ -3987,8 +3989,7 @@ dependencies = [
 
 [[package]]
 name = "moirai-core"
-version = "0.1.1"
-source = "git+https://github.com/The-Hades-Organization/Moirai?tag=v0.1.1#d493322f4d0c87ed745159ac452693c1ba83f2dc"
+version = "0.2.0"
 dependencies = [
  "fancy-regex",
  "hades-core",
