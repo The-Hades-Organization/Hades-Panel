@@ -1,10 +1,16 @@
-//! App gpui do painel do Hades: casca com o trilho, a Visão geral, Loop, Fila de gates e Consumo, a barra de estado e
-//! a paleta Ctrl K. As outras páginas entram nos PRs seguintes e, até lá, mostram o estado vazio.
+//! App gpui do painel do Hades: o trilho, a página aberta (Visão geral, Loop, Fila de gates e Consumo aqui; as outras
+//! em `telas`), a barra de estado, a paleta Ctrl K e a casca (`casca`: ações, confirmação, toasts, folhas de job e de
+//! log, comandos das páginas e o modo congelado). Ctrl B recolhe o trilho.
 
 pub mod acoes;
 pub mod argos;
+pub mod casca;
+pub mod casca_vm;
+pub mod confirmacao;
 pub mod embutidas;
 pub mod embutidas_vm;
+pub mod job_ao_vivo;
+pub mod jobs_vm;
 pub mod service;
 pub mod telas;
 pub mod vm;
@@ -18,14 +24,16 @@ use gpui::{
 };
 use hades_core::Env;
 use hades_ui::components::{
-    Button, CommandPalette, Confirm, Dot, EmptyState, Kbd, PageHeader, Rail, RailBrand, RailGroup,
-    RailItem, Sparkline, StatusBar, Toast,
+    Button, CommandPalette, Dot, EmptyState, Kbd, PageHeader, Rail, RailBrand, RailGroup, RailItem,
+    Sparkline, StatusBar,
 };
 use hades_ui::icons::{Icon, IconName};
 use hades_ui::tokens::size;
 use hades_ui::{Palette, Tone, palette};
 
-use crate::acoes::{Acao, Pedido, Resultado};
+use crate::acoes::Pedido;
+use crate::casca::{Casca, EventoCasca};
+use crate::casca_vm::{Aviso, ComandoCasca};
 use crate::embutidas::{Aberta, Registro};
 use crate::embutidas_vm::{Destino, GrupoFerramenta};
 use crate::service::Dados;
@@ -66,9 +74,7 @@ pub struct PanelView {
     abertas: Vec<(&'static str, Rc<dyn Aberta>)>,
     /// Ferramenta e tela no corpo, no lugar da página.
     ferramenta: Option<(&'static str, &'static str)>,
-    acoes: Vec<Acao>,
-    confirmar: Option<(Pedido, String)>,
-    aviso_acao: Option<(Tone, String, Option<String>)>,
+    casca: Entity<Casca>,
     argos: Option<(argos::Estado, String)>,
     /// Abre o detalhe do primeiro gate na primeira leitura da Fila (`Abertura::detalhe`).
     abrir_detalhe: bool,
@@ -109,7 +115,7 @@ impl PanelView {
             .and_then(vm::por_id)
             .unwrap_or_else(|| vm::por_id(vm::VISAO_GERAL).expect("Visão geral no trilho"));
         let mut v = Self {
-            env,
+            env: env.clone(),
             pagina,
             recolhida: false,
             paleta: abertura.paleta,
@@ -126,16 +132,17 @@ impl PanelView {
             grupos_ferramentas: Vec::new(),
             abertas: Vec::new(),
             ferramenta: None,
-            acoes: Vec::new(),
-            confirmar: None,
-            aviso_acao: None,
+            casca: casca::instalar(env.clone(), cx),
             argos: None,
             abrir_detalhe: abertura.detalhe,
         };
         let ligadas: Vec<_> = v.registros.iter().map(|r| r.ligada).collect();
         let ocupados: Vec<&str> = vm::paginas().map(|p| p.rotulo).collect();
         v.grupos_ferramentas = embutidas_vm::grupos(&ligadas, &ocupados);
-        v.carregar_acoes(cx);
+        cx.subscribe(&v.casca, |v, _, e: &EventoCasca, cx| match e {
+            EventoCasca::Mudou => v.recarregar_em(Duration::from_millis(500), cx),
+        })
+        .detach();
         if v.pagina.id == vm::ARGOS {
             v.consultar_argos(cx);
         }
@@ -187,7 +194,12 @@ impl PanelView {
                 cx.background_executor()
                     .timer(Duration::from_millis(PERIODO_MS))
                     .await;
-                if this.update(cx, |v, cx| v.recarregar(cx)).is_err() {
+                let tique = this.update(cx, |v, cx| {
+                    if !casca::congelado(cx) {
+                        v.recarregar(cx);
+                    }
+                });
+                if tique.is_err() {
                     break;
                 }
             }
@@ -195,76 +207,42 @@ impl PanelView {
         .detach();
     }
 
-    /// Catálogo das ações no executor de fundo; skill sem `panel action` deixa a paleta sem ações.
-    fn carregar_acoes(&mut self, cx: &mut Context<Self>) {
+    /// Relê a amostra depois de `espera` (`setTimeout(refresh, 500)` depois de lançar uma ação).
+    fn recarregar_em(&mut self, espera: Duration, cx: &mut Context<Self>) {
         cx.spawn(async move |this, cx| {
-            let r = cx
-                .background_executor()
-                .spawn(async { acoes::listar() })
-                .await;
-            let _ = this.update(cx, |v, cx| {
-                v.acoes = r.unwrap_or_default();
-                cx.notify();
-            });
+            cx.background_executor().timer(espera).await;
+            let _ = this.update(cx, |v, cx| v.recarregar(cx));
         })
         .detach();
     }
 
-    /// Ação escolhida na paleta: confirma antes quando o catálogo pede.
+    /// Ação escolhida na paleta: a casca confirma (pelo catálogo), lança e avisa.
     fn pedir_acao(&mut self, p: Pedido, cx: &mut Context<Self>) {
-        let Some(a) = self.acoes.iter().find(|a| a.id == p.id) else {
-            self.aviso_acao = Some((Tone::Warn, acoes::INDISPONIVEL.into(), None));
-            cx.notify();
-            return;
-        };
-        if a.pede_confirmacao(p.op.as_deref()) {
-            let rotulo = match &p.op {
-                Some(op) => format!("{}: {op}", a.rotulo),
-                None => a.rotulo.clone(),
-            };
-            self.confirmar = Some((p, rotulo));
-            cx.notify();
-            return;
-        }
-        self.lancar(p, cx);
+        casca::lancar(p, cx);
     }
 
-    /// Lança a ação no executor de fundo; o job entra na fila e a amostra é relida.
-    fn lancar(&mut self, p: Pedido, cx: &mut Context<Self>) {
-        self.confirmar = None;
-        self.aviso_acao = Some((Tone::Busy, format!("Lançando {}…", p.id), None));
-        cx.notify();
-        cx.spawn(async move |this, cx| {
-            let r = cx
-                .background_executor()
-                .spawn(async move { acoes::lancar(&p) })
-                .await;
-            let _ = this.update(cx, |v, cx| {
-                v.aviso_acao = Some(match r {
-                    Resultado::Lancada {
-                        job,
-                        titulo,
-                        exclusiva,
-                    } => (
-                        Tone::Ok,
-                        titulo,
-                        Some(if exclusiva {
-                            format!("Job {job} na fila, exclusivo no ambiente.")
-                        } else {
-                            format!("Job {job} na fila.")
-                        }),
-                    ),
-                    Resultado::Recusada { erro, codigo } => {
-                        (Tone::Bad, erro, Some(codigo).filter(|c| !c.is_empty()))
-                    }
-                    Resultado::Indisponivel => (Tone::Warn, acoes::INDISPONIVEL.into(), None),
-                    Resultado::Falhou(e) => (Tone::Bad, e, None),
-                });
-                v.recarregar(cx);
+    /// Comando fixo da casca escolhido na paleta.
+    fn comando_casca(&mut self, c: ComandoCasca, cx: &mut Context<Self>) {
+        match c {
+            ComandoCasca::Reiniciar(svc) => {
+                casca::lancar(Pedido::new("svc").op("restart").lista("targets", [svc]), cx)
+            }
+            ComandoCasca::Log(svc) => casca::abrir_log(format!("svc:{svc}"), svc, cx),
+            ComandoCasca::VerStatus => casca::abrir_log("doc:STATUS.md", "STATUS.md", cx),
+            ComandoCasca::Congelar => {
+                let sim = !casca::congelado(cx);
+                casca::congelar(sim, cx);
                 cx.notify();
-            });
-        })
-        .detach();
+            }
+            ComandoCasca::Tema => {
+                hades_ui::toggle_mode(cx);
+                cx.refresh_windows();
+            }
+            ComandoCasca::Trilho => {
+                self.recolhida = !self.recolhida;
+                cx.notify();
+            }
+        }
     }
 
     /// Lê o estado do Argos e o link do canvas web no executor de fundo.
@@ -343,6 +321,9 @@ impl PanelView {
 
     fn ir(&mut self, pagina: &'static Pagina, cx: &mut Context<Self>) {
         let releitura = pagina.id == "usage" && self.pagina.id != pagina.id;
+        if self.pagina.id != pagina.id {
+            casca::limpar_comandos(self.pagina.id, cx);
+        }
         self.ferramenta = None;
         if pagina.id == vm::ARGOS {
             self.consultar_argos(cx);
@@ -433,12 +414,6 @@ impl PanelView {
         }
         if self.pagina.id == vm::ARGOS {
             return self.tela_argos(cx);
-        }
-        if !self.pagina.pronta {
-            return EmptyState::new(self.pagina.rotulo)
-                .hint("Esta página chega numa próxima versão do painel.")
-                .fill()
-                .into_any_element();
         }
         if let Some(t) = &self.tela {
             return t.elemento();
@@ -543,9 +518,9 @@ impl PanelView {
                         .primary()
                         .on_click(move |_, _, cx| {
                             let r = argos::abrir_janela();
-                            alvo.update(cx, |v, cx| {
+                            alvo.update(cx, |_, cx| {
                                 if let Err(e) = r {
-                                    v.aviso_acao = Some((Tone::Bad, e, None));
+                                    casca::avisar(Aviso::new(Tom::Ruim, e), cx);
                                     cx.notify();
                                 }
                             });
@@ -591,7 +566,14 @@ impl PanelView {
         let ligadas: Vec<_> = self.registros.iter().map(|r| r.ligada).collect();
         let mut itens = vm::itens_paleta();
         itens.extend(embutidas_vm::itens_paleta(&ligadas));
-        itens.extend(acoes::itens_paleta(&self.acoes));
+        let casca = self.casca.read(cx);
+        itens.extend(acoes::itens_paleta(casca.acoes()));
+        itens.extend(casca.itens_paleta());
+        itens.extend(casca_vm::itens_casca(
+            self.dados.as_ref().map(|d| &d.snapshot),
+            casca.congelado(),
+            self.recolhida,
+        ));
         CommandPalette::new("paleta", itens)
             .placeholder("Ir para uma página, tela ou ação…")
             .on_close(move |window, cx| {
@@ -617,6 +599,10 @@ impl PanelView {
                         }
                     } else if let Some(p) = acoes::pedido(id) {
                         v.pedir_acao(p, cx);
+                    } else if let Some(c) = casca_vm::comando_casca(id) {
+                        v.comando_casca(c, cx);
+                    } else if let Some(rodar) = v.casca.read(cx).comando(id) {
+                        rodar(window, cx);
                     }
                 });
             })
@@ -755,10 +741,13 @@ impl Render for PanelView {
         let p = palette(cx);
         let rail = self.rail(cx);
         let corpo = self.corpo(cx);
-        let (esquerda, direita) = self.dados.as_ref().map_or_else(
+        let (mut esquerda, direita) = self.dados.as_ref().map_or_else(
             || vm::barra_estado(&serde_json::Value::Null),
             |d| vm::barra_estado(&d.snapshot),
         );
+        if casca::congelado(cx) {
+            esquerda = format!("Congelado: a tela não atualiza · {esquerda}");
+        }
         let mut raiz = div()
             .id("painel")
             .track_focus(&self.foco)
@@ -766,6 +755,16 @@ impl Render for PanelView {
                 let m = &ev.keystroke.modifiers;
                 if vm::abre_paleta(&ev.keystroke.key, m.control, m.platform) {
                     v.paleta = true;
+                    cx.stop_propagation();
+                    cx.notify();
+                } else if casca_vm::recolhe_trilho(
+                    &ev.keystroke.key,
+                    m.control,
+                    m.platform,
+                    m.shift,
+                    m.alt,
+                ) {
+                    v.recolhida = !v.recolhida;
                     cx.stop_propagation();
                     cx.notify();
                 }
@@ -784,39 +783,6 @@ impl Render for PanelView {
         if self.paleta {
             raiz = raiz.child(self.paleta(cx));
         }
-        if let Some((tom, titulo, detalhe)) = &self.aviso_acao {
-            let fechar = cx.entity();
-            let mut t = Toast::new("aviso-acao", *tom, titulo.clone()).on_close(move |_, _, cx| {
-                fechar.update(cx, |v, cx| {
-                    v.aviso_acao = None;
-                    cx.notify();
-                });
-            });
-            if let Some(d) = detalhe {
-                t = t.description(d.clone());
-            }
-            raiz = raiz.child(div().absolute().bottom(px(40.0)).right(px(16.0)).child(t));
-        }
-        if let Some((pedido, rotulo)) = &self.confirmar {
-            let ok = cx.entity();
-            let nao = cx.entity();
-            let pedido = pedido.clone();
-            raiz = raiz.child(
-                Confirm::new(format!("{rotulo}?"))
-                    .detail("A ação roda no ambiente local como um job do painel.")
-                    .confirm_label("Lançar")
-                    .on_confirm(move |_, _, cx| {
-                        let p = pedido.clone();
-                        ok.update(cx, |v, cx| v.lancar(p, cx));
-                    })
-                    .on_cancel(move |_, _, cx| {
-                        nao.update(cx, |v, cx| {
-                            v.confirmar = None;
-                            cx.notify();
-                        });
-                    }),
-            );
-        }
         if let Some(d) = &self.detalhe {
             let fechar = cx.entity();
             raiz = raiz.child(telas::detalhe_sheet(d, cx, move |_, cx| {
@@ -826,7 +792,7 @@ impl Render for PanelView {
                 });
             }));
         }
-        raiz
+        raiz.child(self.casca.clone())
     }
 }
 

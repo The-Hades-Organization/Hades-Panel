@@ -1,6 +1,5 @@
-//! View-model das telas de leitura do grupo Sistema e Ambiente (Documentação, Logs, Qualidade, Execuções e Extensões):
-//! o JSON das rotas `docs`, `log-files`, `quality`, do `jobs` da amostra e do `hades ext list --json` vira grupos de
-//! linhas que abrem um arquivo.
+//! View-model das telas de leitura do grupo Sistema e Ambiente (Documentação, Logs, Qualidade e Extensões): o JSON das
+//! rotas `docs`, `log-files`, `quality` e do `hades ext list --json` vira grupos de linhas que abrem um arquivo.
 
 use serde_json::Value;
 
@@ -184,53 +183,6 @@ pub fn qualidade(v: &Value) -> Lista {
     if conflitos > 0 {
         linha = format!("{linha} · {}", plural(conflitos, "conflito", "conflitos"));
     }
-    Lista { linha, grupos }
-}
-
-fn job_estado(estado: &str) -> (&'static str, Tom) {
-    match estado {
-        "rodando" => ("Rodando", Tom::Ocupado),
-        "ok" | "concluido" => ("Concluída", Tom::Ok),
-        "falhou" => ("Falhou", Tom::Ruim),
-        _ => ("Interrompida", Tom::Parado),
-    }
-}
-
-/// `jobs` da amostra (`pages/jobs.tsx`): o histórico das execuções do painel, cada uma abrindo o seu log.
-pub fn jobs(snapshot: &Value) -> Lista {
-    let lista = arr(&snapshot["jobs"]);
-    let rodando = lista.iter().filter(|j| s(j, "state") == "rodando").count();
-    let linhas = lista
-        .iter()
-        .map(|j| {
-            let (rotulo, tom) = job_estado(&s(j, "state"));
-            let rc = j.get("rc").and_then(Value::as_i64);
-            let rotulo = match (s(j, "state").as_str(), rc) {
-                ("falhou", Some(rc)) => format!("{rotulo} · saída {rc}"),
-                _ => rotulo.to_owned(),
-            };
-            Linha {
-                titulo: s(j, "title"),
-                detalhe: s(j, "cmd").lines().next().unwrap_or_default().to_owned(),
-                selo: Some((rotulo, tom)),
-                abre: Some(Abrir::Log(format!("job:{}", s(j, "id")))),
-            }
-        })
-        .collect::<Vec<_>>();
-    let mut linha = if rodando > 0 {
-        format!("{rodando} rodando")
-    } else {
-        "nada rodando".to_owned()
-    };
-    linha = format!("{linha} · {} no histórico", lista.len());
-    let grupos = if linhas.is_empty() {
-        Vec::new()
-    } else {
-        vec![Grupo {
-            titulo: "Histórico".into(),
-            linhas,
-        }]
-    };
     Lista { linha, grupos }
 }
 

@@ -1,4 +1,4 @@
-//! Telas de leitura dos grupos Ambiente, Operação e Sistema (`pages/docs.tsx`, `logs.tsx`, `quality.tsx`, `jobs.tsx`,
+//! Telas de leitura dos grupos Ambiente, Operação e Sistema (`pages/docs.tsx`, `logs.tsx`, `quality.tsx`,
 //! `extensoes.tsx`, `code.tsx`, `notify.tsx`, `onboard.tsx`, `plugins.tsx`, `herdr.tsx`): grupos de linhas sobre o
 //! `sistema_vm`; o documento, o log, a extensão ou o pane abre num `Sheet`. Ações que escrevem ficam no painel web.
 
@@ -27,7 +27,6 @@ pub enum Leitura {
     Docs,
     Logs,
     Qualidade,
-    Jobs,
     Extensoes,
     Code,
     Notify,
@@ -42,7 +41,6 @@ impl Leitura {
             "docs" => Self::Docs,
             "logs" => Self::Logs,
             "quality" => Self::Qualidade,
-            "jobs" => Self::Jobs,
             "extensoes" => Self::Extensoes,
             "code" => Self::Code,
             "notify" => Self::Notify,
@@ -58,7 +56,6 @@ impl Leitura {
             Self::Docs => "Documentação",
             Self::Logs => "Logs",
             Self::Qualidade => "Qualidade",
-            Self::Jobs => "Execuções",
             Self::Extensoes => "Extensões",
             Self::Code => "Branch e PRs",
             Self::Notify => "Notificações",
@@ -75,7 +72,6 @@ impl Leitura {
             Self::Qualidade => {
                 "Regras de qualidade que entram nos briefs, na entrega, no inbox e na revisão"
             }
-            Self::Jobs => "Ações disparadas pelo painel, com o log de cada uma",
             Self::Extensoes => "Ferramentas externas: instalada, versão, saúde",
             Self::Code => "A base do hades/local, as PRs incluídas e os conflitos do rebuild",
             Self::Notify => "Canais, vigia e as últimas 50 notificações",
@@ -96,10 +92,6 @@ impl Leitura {
                 "Nenhuma regra",
                 "O catálogo de qualidade da skill está vazio.",
             ),
-            Self::Jobs => (
-                "Nenhuma execução ainda",
-                "As ações do ciclo disparadas no painel aparecem aqui, com o log.",
-            ),
             Self::Extensoes => (
                 "Nenhuma extensão declarada",
                 "A pasta extensions/ da skill não tem manifesto válido.",
@@ -118,9 +110,9 @@ impl Leitura {
         }
     }
 
-    /// Execuções e Herdr mudam sozinhas enquanto a tela está aberta.
+    /// O Herdr muda sozinho enquanto a tela está aberta.
     fn viva(self) -> bool {
-        matches!(self, Self::Jobs | Self::Herdr)
+        matches!(self, Self::Herdr)
     }
 
     fn ler(self, e: &PanelEnv) -> Result<Lista, String> {
@@ -128,7 +120,6 @@ impl Leitura {
             Self::Docs => sistema_vm::docs(&docs::docs_index(e)),
             Self::Logs => sistema_vm::logs(&logs::log_files_json(e), logs::DOCS_ALLOWED),
             Self::Qualidade => sistema_vm::qualidade(&qualidade::quality_state(e)),
-            Self::Jobs => sistema_vm::jobs(&amostra::snapshot(e)),
             Self::Extensoes => {
                 let valores = config::state_json(e)
                     .map(|c| sistema_vm::valores_config(&c))

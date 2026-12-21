@@ -1,4 +1,4 @@
-//! Telas com entidade própria (Orquestração, Revisões, Configurações e as de leitura do `sistema`): criadas ao entrar na página e descartadas
+//! Telas com entidade própria (Orquestração, Revisões, Configurações, Execuções e as de leitura do `sistema`): criadas ao entrar na página e descartadas
 //! ao sair, com o view-model puro ao lado (`<tela>_vm.rs`).
 
 use std::time::Duration;
@@ -38,6 +38,7 @@ pub enum Tela {
     Orquestracao(Entity<super::orquestracao::OrquestracaoView>),
     Revisoes(Entity<super::revisoes::RevisoesView>),
     Config(Entity<super::config::ConfigView>),
+    Execucoes(Entity<super::execucoes::ExecucoesView>),
     Sistema(Entity<super::sistema::SistemaView>),
 }
 
@@ -51,6 +52,7 @@ impl Tela {
             }
             "reviews" => Self::Revisoes(cx.new(|cx| super::revisoes::RevisoesView::new(env, cx))),
             "config" => Self::Config(cx.new(|cx| super::config::ConfigView::new(env, cx))),
+            "jobs" => Self::Execucoes(cx.new(|cx| super::execucoes::ExecucoesView::new(env, cx))),
             _ => {
                 let l = super::sistema::Leitura::de(id)?;
                 Self::Sistema(cx.new(|cx| super::sistema::SistemaView::new(env, l, cx)))
@@ -63,17 +65,23 @@ impl Tela {
             Self::Orquestracao(e) => e.clone().into_any_element(),
             Self::Revisoes(e) => e.clone().into_any_element(),
             Self::Config(e) => e.clone().into_any_element(),
+            Self::Execucoes(e) => e.clone().into_any_element(),
             Self::Sistema(e) => e.clone().into_any_element(),
         }
     }
 }
 
-/// Chama `f` a cada `RECARGA` enquanto a entidade existir.
+/// Chama `f` a cada `RECARGA` enquanto a entidade existir; com a tela congelada (`casca::congelado`) pula o tique.
 pub fn recarga_periodica<V: 'static>(cx: &mut Context<V>, f: fn(&mut V, &mut Context<V>)) {
     cx.spawn(async move |this, cx| {
         loop {
             cx.background_executor().timer(RECARGA).await;
-            if this.update(cx, f).is_err() {
+            let tique = this.update(cx, |v, cx| {
+                if !crate::casca::congelado(cx) {
+                    f(v, cx);
+                }
+            });
+            if tique.is_err() {
                 break;
             }
         }

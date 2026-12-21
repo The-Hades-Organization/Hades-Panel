@@ -74,24 +74,6 @@ fn qualidade_segue_a_ordem_dos_grupos_e_marca_o_estado() {
 }
 
 #[test]
-fn jobs_resume_e_abre_o_log_do_job() {
-    let snap = json!({ "jobs": [
-        { "id": "j-2", "title": "Build", "cmd": "nx build\n--x", "state": "rodando" },
-        { "id": "j-1", "title": "Subir", "cmd": "up", "state": "falhou", "rc": 2 }
-    ]});
-    let l = jobs(&snap);
-    assert_eq!(l.linha, "1 rodando · 2 no histórico");
-    let h = &l.grupos[0].linhas;
-    assert_eq!(h[0].detalhe, "nx build");
-    assert_eq!(h[0].selo, Some(("Rodando".into(), Tom::Ocupado)));
-    assert_eq!(h[1].selo, Some(("Falhou · saída 2".into(), Tom::Ruim)));
-    assert_eq!(h[1].abre, Some(Abrir::Log("job:j-1".into())));
-    let vazio = jobs(&json!({}));
-    assert_eq!(vazio.linha, "nada rodando · 0 no histórico");
-    assert!(vazio.grupos.is_empty());
-}
-
-#[test]
 fn extensoes_resume_e_monta_o_detalhe() {
     let v = json!({ "version": 1, "extensions": [
         { "name": "herdr", "description": "Multiplexador", "capabilities": ["canvas.terminal"], "enabled": true,

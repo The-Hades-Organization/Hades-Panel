@@ -1,3 +1,5 @@
+use serde_json::json;
+
 use super::*;
 
 const LISTA: &str = r#"[
@@ -54,7 +56,7 @@ fn paleta_tem_um_item_por_op_e_volta_ao_pedido() {
     assert_eq!(itens[1].label.as_ref(), "Pausar ou retomar o Hades: pause");
     assert!(itens.iter().all(|i| i.group.as_ref() == "Ações"));
     let p = pedido("acao:pause?resume").expect("pedido");
-    assert_eq!(p.op.as_deref(), Some("resume"));
+    assert_eq!(p.op_atual(), Some("resume"));
     assert_eq!(p.args(), ["op=resume"]);
     let p = pedido("acao:update").expect("pedido");
     assert_eq!((p.id.as_str(), p.args().len()), ("update", 0));
@@ -90,4 +92,81 @@ fn resultado_pelo_codigo_de_saida() {
     );
     assert!(matches!(resultado(Some(3), ""), Resultado::Falhou(_)));
     assert!(matches!(resultado(None, ""), Resultado::Falhou(_)));
+}
+
+#[test]
+fn pedido_serializa_texto_booleano_numero_e_lista_como_o_action_body_le() {
+    let p = Pedido::new("review")
+        .arg("cmd", "review-pr")
+        .arg("model", "opus")
+        .arg("post", true)
+        .arg("dry", false)
+        .arg("n", 5_i64)
+        .arg("ratio", 0.5)
+        .lista("prs", ["12", "34"]);
+    assert_eq!(
+        p.args(),
+        [
+            "cmd=review-pr",
+            "model=opus",
+            "post=true",
+            "dry=false",
+            "n=5",
+            "ratio=0.5",
+            r#"prs=["12","34"]"#
+        ]
+    );
+    assert_eq!(
+        p.corpo(),
+        json!({
+            "action": "review", "cmd": "review-pr", "model": "opus", "post": true, "dry": false,
+            "n": "5", "ratio": "0.5", "prs": ["12", "34"]
+        })
+    );
+}
+
+#[test]
+fn op_e_targets_do_svc_restart() {
+    let p = Pedido::new("svc").op("restart").lista("targets", ["api"]);
+    assert_eq!(p.op_atual(), Some("restart"));
+    assert_eq!(p.args(), ["op=restart", r#"targets=["api"]"#]);
+    assert_eq!(
+        p.corpo(),
+        json!({ "action": "svc", "op": "restart", "targets": ["api"] })
+    );
+}
+
+#[test]
+fn chave_repetida_vira_lista_e_action_nao_e_sobrescrita_por_lista() {
+    let p = Pedido::new("prs").op("add").arg("pr", "1").arg("pr", "2");
+    assert_eq!(
+        p.corpo(),
+        json!({ "action": "prs", "op": "add", "pr": ["1", "2"] })
+    );
+    assert_eq!(
+        corpo_de("x", &["action=y".into(), "semigual".into(), "=v".into()]),
+        json!({ "action": "y" })
+    );
+}
+
+#[test]
+fn texto_que_o_action_body_leria_como_outra_coisa_vai_em_lista() {
+    let p = Pedido::new("x")
+        .arg("a", "true")
+        .arg("b", "[1]")
+        .arg("c", "ok=1");
+    assert_eq!(p.args(), [r#"a=["true"]"#, r#"b=["[1]"]"#, "c=ok=1"]);
+    assert_eq!(
+        p.corpo(),
+        json!({ "action": "x", "a": ["true"], "b": ["[1]"], "c": "ok=1" })
+    );
+}
+
+#[test]
+fn confirmacao_propria_fica_no_pedido() {
+    use crate::confirmacao::Confirmacao;
+    let c = Confirmacao::new("Reiniciar api?").perigo();
+    let p = Pedido::new("svc").op("restart").confirmar(c.clone());
+    assert_eq!(p.confirmacao, Some(c));
+    assert_eq!(Pedido::new("status").confirmacao, None);
 }

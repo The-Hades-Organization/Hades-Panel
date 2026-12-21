@@ -4,6 +4,7 @@ pub mod ambiente_vm;
 pub mod config;
 pub mod config_vm;
 pub mod consumo;
+pub mod execucoes;
 pub mod fila;
 pub mod loop_;
 pub mod orquestracao;

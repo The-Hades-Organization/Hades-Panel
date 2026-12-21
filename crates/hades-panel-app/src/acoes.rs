@@ -1,11 +1,16 @@
 //! Ações do painel por subprocesso do CLI (plano F5 painel, decisão 2): `hades panel action --list --json` dá o
-//! catálogo e `hades panel action <id> [op=<op>] --json` lança o job. O parse da saída não depende de gpui.
+//! catálogo e `hades panel action <id> [k=v ...] --json` lança o job. O parse da saída não depende de gpui.
+//!
+//! Para lançar de uma tela, monte um [`Pedido`] e entregue à casca (`crate::casca::lancar`), que confirma, roda o
+//! CLI fora da thread da interface, avisa no toast e devolve o id do job; veja a doc de `crate::casca`.
 
 use std::process::Command;
 
 use hades_ui::IconName;
 use hades_ui::components::PaletteItem;
 use serde_json::Value;
+
+use crate::confirmacao::Confirmacao;
 
 /// Quando a ação pede confirmação antes de lançar (`confirm` de `ActionInfo` em `src/panel/action-cli.ts:15-22`).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -35,18 +40,177 @@ impl Acao {
     }
 }
 
-/// Uma ação escolhida: id e, se a ação leva, o `op`.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// Valor de um argumento `k=v`. O CLI monta o corpo da rota com `actionBody` (`src/panel/action-cli.ts:51-73`):
+/// `true`/`false` viram booleanos, texto que começa com `[` é lido como JSON e o resto fica texto. Por isso número
+/// chega à rota como texto (`"5"`), como chegaria de um `<input>` do painel web, e texto que seja `true`, `false`
+/// ou comece com `[` não tem como ir como texto: [`Pedido::args`] o embrulha numa lista de um item.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Valor {
+    Texto(String),
+    Bool(bool),
+    Num(f64),
+    /// Lista JSON (`targets`, `prs`): vai como `k=[...]`.
+    Lista(Vec<Value>),
+}
+
+impl Valor {
+    fn cli(&self) -> String {
+        match self {
+            Self::Texto(t) if ambiguo(t) => Value::from(vec![Value::from(t.as_str())]).to_string(),
+            Self::Texto(t) => t.clone(),
+            Self::Bool(b) => b.to_string(),
+            Self::Num(n) if n.fract() == 0.0 && n.abs() < 1e15 => format!("{}", *n as i64),
+            Self::Num(n) => n.to_string(),
+            Self::Lista(l) => Value::from(l.clone()).to_string(),
+        }
+    }
+}
+
+/// Texto que o `actionBody` leria como outra coisa.
+fn ambiguo(t: &str) -> bool {
+    t == "true" || t == "false" || t.starts_with('[')
+}
+
+impl From<&str> for Valor {
+    fn from(v: &str) -> Self {
+        Self::Texto(v.to_owned())
+    }
+}
+impl From<String> for Valor {
+    fn from(v: String) -> Self {
+        Self::Texto(v)
+    }
+}
+impl From<&String> for Valor {
+    fn from(v: &String) -> Self {
+        Self::Texto(v.clone())
+    }
+}
+impl From<bool> for Valor {
+    fn from(v: bool) -> Self {
+        Self::Bool(v)
+    }
+}
+impl From<i64> for Valor {
+    fn from(v: i64) -> Self {
+        Self::Num(v as f64)
+    }
+}
+impl From<u32> for Valor {
+    fn from(v: u32) -> Self {
+        Self::Num(f64::from(v))
+    }
+}
+impl From<f64> for Valor {
+    fn from(v: f64) -> Self {
+        Self::Num(v)
+    }
+}
+
+/// Uma ação a lançar: o id e os argumentos `k=v`, na ordem em que entraram, e a confirmação que a tela pede antes.
+///
+/// ```ignore
+/// Pedido::new("review").arg("cmd", "review-pr").arg("post", true).lista("pr", ["123"])
+/// Pedido::new("svc").op("restart").lista("targets", ["api"])
+/// ```
+#[derive(Clone, Debug, PartialEq)]
 pub struct Pedido {
     pub id: String,
-    pub op: Option<String>,
+    pub args: Vec<(String, Valor)>,
+    /// Confirmação própria da tela (o `c` de `run(body, c)` do web). Sem ela vale a do catálogo (`confirm`).
+    pub confirmacao: Option<Confirmacao>,
 }
 
 impl Pedido {
+    pub fn new(id: impl Into<String>) -> Self {
+        Self {
+            id: id.into(),
+            args: Vec::new(),
+            confirmacao: None,
+        }
+    }
+
+    /// `op=<op>`.
+    pub fn op(self, op: impl Into<String>) -> Self {
+        self.arg("op", op.into())
+    }
+
+    /// Um argumento `k=v`. A mesma chave de novo vira lista na rota (o `actionBody` junta as repetidas).
+    pub fn arg(mut self, k: impl Into<String>, v: impl Into<Valor>) -> Self {
+        self.args.push((k.into(), v.into()));
+        self
+    }
+
+    /// Uma lista JSON de textos (`targets`, `prs`).
+    pub fn lista<I, S>(self, k: impl Into<String>, itens: I) -> Self
+    where
+        I: IntoIterator<Item = S>,
+        S: Into<String>,
+    {
+        let l = itens.into_iter().map(|s| Value::String(s.into())).collect();
+        self.arg(k, Valor::Lista(l))
+    }
+
+    /// Pede esta confirmação antes de lançar, no lugar da genérica do catálogo.
+    pub fn confirmar(mut self, c: Confirmacao) -> Self {
+        self.confirmacao = Some(c);
+        self
+    }
+
+    /// O `op`, se houver (texto).
+    pub fn op_atual(&self) -> Option<&str> {
+        self.args.iter().find_map(|(k, v)| match (k.as_str(), v) {
+            ("op", Valor::Texto(t)) => Some(t.as_str()),
+            _ => None,
+        })
+    }
+
     /// Argumentos `k=v` do CLI.
     pub fn args(&self) -> Vec<String> {
-        self.op.iter().map(|op| format!("op={op}")).collect()
+        self.args
+            .iter()
+            .map(|(k, v)| format!("{k}={}", v.cli()))
+            .collect()
     }
+
+    /// O corpo que a rota recebe, como o `actionBody` monta (para teste e para mostrar).
+    pub fn corpo(&self) -> Value {
+        corpo_de(&self.id, &self.args())
+    }
+}
+
+/// Porta `actionBody` (`src/panel/action-cli.ts:51-73`): o corpo JSON que a rota recebe de `id` e dos `k=v`.
+pub fn corpo_de(id: &str, args: &[String]) -> Value {
+    let mut body = serde_json::Map::new();
+    body.insert("action".into(), Value::from(id));
+    for arg in args {
+        let Some((k, raw)) = arg.split_once('=').filter(|(k, _)| !k.is_empty()) else {
+            continue;
+        };
+        let mut v = match raw {
+            "true" => Value::Bool(true),
+            "false" => Value::Bool(false),
+            _ => Value::from(raw),
+        };
+        if raw.starts_with('[')
+            && let Ok(l) = serde_json::from_str::<Value>(raw)
+        {
+            v = l;
+        }
+        let novo = match body.remove(k) {
+            Some(prev) if k != "action" => {
+                let mut l = match prev {
+                    Value::Array(a) => a,
+                    p => vec![p],
+                };
+                l.push(v);
+                Value::Array(l)
+            }
+            _ => v,
+        };
+        body.insert(k.to_owned(), novo);
+    }
+    Value::Object(body)
 }
 
 /// O que o CLI respondeu ao lançar (`panelAction` de `src/panel/action-cli.ts:98-103` e `commands/panel.ts:53-66`).
@@ -161,14 +325,8 @@ pub fn itens_paleta(acoes: &[Acao]) -> Vec<PaletteItem> {
 pub fn pedido(id: &str) -> Option<Pedido> {
     let r = id.strip_prefix(ACAO)?;
     Some(match r.split_once('?') {
-        Some((id, op)) => Pedido {
-            id: id.to_owned(),
-            op: Some(op.to_owned()),
-        },
-        None => Pedido {
-            id: r.to_owned(),
-            op: None,
-        },
+        Some((id, op)) => Pedido::new(id).op(op),
+        None => Pedido::new(r),
     })
 }
 
@@ -187,7 +345,7 @@ pub fn listar() -> Result<Vec<Acao>, String> {
     lista_de(&String::from_utf8_lossy(&out.stdout))
 }
 
-/// Roda `hades panel action <id> [op=<op>] --json`. Bloqueia: chame no executor de fundo.
+/// Roda `hades panel action <id> [k=v ...] --json`. Bloqueia: chame no executor de fundo.
 pub fn lancar(p: &Pedido) -> Resultado {
     match hades().arg(&p.id).args(p.args()).arg("--json").output() {
         Ok(out) => resultado(out.status.code(), &String::from_utf8_lossy(&out.stdout)),

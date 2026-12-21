@@ -7,7 +7,7 @@ use hades_ui::components::PaletteItem;
 use hades_ui::icons::IconName;
 use serde_json::Value;
 
-/// Uma página do trilho. `pronta` diz se a página já tem tela neste app; as outras mostram o estado vazio.
+/// Uma página do trilho. `pronta` diz se a página já tem tela neste app (hoje todas as do trilho têm).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Pagina {
     pub id: &'static str,
