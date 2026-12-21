@@ -141,6 +141,11 @@ impl PanelView {
         v.grupos_ferramentas = embutidas_vm::grupos(&ligadas, &ocupados);
         cx.subscribe(&v.casca, |v, _, e: &EventoCasca, cx| match e {
             EventoCasca::Mudou => v.recarregar_em(Duration::from_millis(500), cx),
+            EventoCasca::Ir(id) => {
+                if let Some(p) = vm::por_id(id) {
+                    v.ir(p, cx);
+                }
+            }
         })
         .detach();
         if v.pagina.id == vm::ARGOS {
