@@ -90,3 +90,116 @@ fn previa_do_plano() {
     assert_eq!(ruim.recusas, ["B_INT: fora da faixa"]);
     assert!(!ruim.pode_gravar());
 }
+
+#[test]
+fn busca_e_filtros_por_grupo() {
+    let mut c = Config::de(&estado(), &sem_env);
+    let valor = |i: &Item| i.valor.clone();
+    let nunca = |_: &Item| false;
+    let todos = c.filtrar("", false, &nunca, false, &valor);
+    assert_eq!(todos.len(), 2);
+    let busca = c.filtrar("painel mod", false, &nunca, false, &valor);
+    assert_eq!(busca.len(), 1);
+    assert_eq!(busca[0].itens[0].chave, "A_ENUM");
+    let alt = c.filtrar("", true, &nunca, false, &valor);
+    assert_eq!(alt.len(), 1);
+    assert_eq!(alt[0].itens[0].chave, "A_BOOL");
+    // o valor editado conta para o "fora do padrão"
+    let editado = |i: &Item| {
+        if i.chave == "B_INT" {
+            "6".into()
+        } else {
+            i.valor.clone()
+        }
+    };
+    assert_eq!(c.filtrar("", true, &nunca, false, &editado).len(), 2);
+    let falta = |i: &Item| i.chave == "B_INT";
+    let f = c.filtrar("", false, &falta, true, &valor);
+    assert_eq!(f.len(), 1);
+    assert_eq!(f[0].nome, "Builds");
+    assert_eq!(c.alterados(), 1);
+    c.fixar(&["A_ENUM".to_owned()]);
+    let i = c.itens().find(|i| i.chave == "A_ENUM").unwrap();
+    assert!(i.fixada && !i.editavel());
+}
+
+#[test]
+fn pendentes_de_aplicar_e_nota() {
+    let mut e = estado();
+    e["items"][2]["apply"] = json!("slice");
+    let c = Config::de(&e, &sem_env);
+    let p = Pendente::de("slice", &c, &["B_INT".to_owned()]);
+    assert_eq!(p.passo, Passo::ConfigApply("slice"));
+    assert_eq!(p.botao, Some("Aplicar o teto no slice"));
+    assert_eq!(p.itens, "Jobs");
+    assert_eq!(Pendente::de("services", &c, &[]).passo, Passo::Servicos);
+    assert_eq!(Pendente::de("watch", &c, &[]).botao, Some("Já reiniciei"));
+    let o = Pendente::de("plugin-x", &c, &[]);
+    assert_eq!(
+        (o.passo, o.texto.as_str()),
+        (Passo::Outro, "Falta aplicar: plugin-x")
+    );
+    assert_eq!(nota_aplicar(&[]), "Nenhum valor mudou.");
+    assert_eq!(
+        nota_aplicar(&["next".into(), "hooks".into()]),
+        "Nada a aplicar: já vale ou vale na próxima execução."
+    );
+    assert_eq!(
+        nota_aplicar(&["panel".into()]),
+        "Falta aplicar: veja o cartão no topo."
+    );
+}
+
+#[test]
+fn herdado_assinatura_e_export() {
+    assert_eq!(
+        herdado(
+            &json!({ "ok": true, "model": "opus", "effort": "high", "heirs": ["subagentes", "chat"] })
+        ),
+        "Padrão herdado do settings.json: opus · esforço high — herdam: subagentes, chat. A Hades só mostra; quem muda é você."
+    );
+    assert!(
+        herdado(&json!({ "ok": false, "reason": "JSON inválido" }))
+            .contains("não consegui ler o settings.json (JSON inválido)")
+    );
+    assert_eq!(
+        assinatura(&json!({ "subscribe": "https://ntfy.sh/x" })),
+        Ok("https://ntfy.sh/x".into())
+    );
+    assert_eq!(
+        assinatura(&json!({ "topic": null, "hasTopic": true })),
+        Err("O tópico só aparece no painel local.")
+    );
+    assert_eq!(
+        assinatura(&json!({})),
+        Err("O tópico nasce ao ligar o canal do celular e salvar.")
+    );
+    assert_eq!(
+        nome_export("2026-12-21T10:00:00Z"),
+        "hades-config-2026-12-21.env"
+    );
+}
+
+#[test]
+fn previa_de_importar_com_iguais_e_pares() {
+    let p = ImportPlan {
+        changes: vec![Change {
+            key: "B_INT".into(),
+            label: "Jobs".into(),
+            group: "Builds".into(),
+            apply: "slice".into(),
+            old: "2".into(),
+            new: "4".into(),
+        }],
+        same: vec!["A_BOOL".into()],
+        unknown: vec!["X".into()],
+        ..Default::default()
+    };
+    let v = Previa::de(&p);
+    assert_eq!(v.pares, [("B_INT".to_owned(), "4".to_owned())]);
+    assert_eq!(
+        v.resumo_importar(),
+        "1 mudança, 1 já com o mesmo valor. Nada gravado ainda."
+    );
+    assert!(!v.pode_gravar());
+}
