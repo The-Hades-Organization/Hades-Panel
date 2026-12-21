@@ -388,7 +388,7 @@ impl LogsView {
             .flex()
             .items_center()
             .gap(px(8.0))
-            .child(div().w(px(260.0)).child(TextField::new(&busca)))
+            // a busca fica no cabeçalho do `LogView` (`.search`), não repetida aqui
             .child(div().flex_1())
             .child(acoes_ui::meta(&p, src.clone()).font_family(FONT_MONO));
         if !texto.is_empty() {

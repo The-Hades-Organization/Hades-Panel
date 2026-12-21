@@ -39,6 +39,7 @@ fn kv_e_texto_de_saida() {
     assert_eq!(kv(&row, "host"), None);
     assert_eq!(texto_saida("137"), "estourou a memória (137)");
     assert_eq!(texto_saida("2"), "falhou (saída 2)");
+    assert_eq!(texto_saida(""), "falhou");
 }
 
 #[test]

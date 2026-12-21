@@ -155,6 +155,11 @@ pub fn tem_tour(pagina: &str) -> bool {
 
 /// Abre o tour da página (`startPageTour`); `false` se ela não tem tour.
 pub fn iniciar(pagina: &str, cx: &mut App) -> bool {
+    iniciar_em(pagina, 0, cx)
+}
+
+/// Abre o tour da página já no passo `indice` (o `--tour <passo>` do binário); passo fora do tour vira o último.
+pub fn iniciar_em(pagina: &str, indice: usize, cx: &mut App) -> bool {
     let Some(t) = tours_vm::tour(pagina) else {
         return false;
     };
@@ -165,7 +170,7 @@ pub fn iniciar(pagina: &str, cx: &mut App) -> bool {
     let c = Corrida {
         pagina: Some(t.pagina.clone()),
         passos: t.passos.clone(),
-        indice: 0,
+        indice: indice.min(t.passos.len().saturating_sub(1)),
     };
     com(cx, |v, cx| v.comecar(c, previa, cx));
     true
@@ -543,6 +548,7 @@ impl Tours {
                             .flex_col()
                             .gap(px(4.0))
                             .flex_1()
+                            .min_w_0()
                             .child(
                                 div()
                                     .font_family(FONT_HEADING)

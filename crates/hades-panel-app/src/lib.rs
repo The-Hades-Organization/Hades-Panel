@@ -48,14 +48,16 @@ use crate::vm::{Historico, Leitura, Pagina, Tarefa, Tom, VisaoGeral};
 
 pub const NOME: &str = "Hades";
 
-/// Como a janela abre: a página, a ferramenta embutida no corpo, a paleta aberta e o detalhe do primeiro gate da Fila.
-/// Serve às flags `--tela`, `--ferramenta`, `--paleta` e `--detalhe` do binário.
+/// Como a janela abre: a página, a ferramenta embutida no corpo, a paleta aberta, o detalhe do primeiro gate da Fila
+/// e o tour da página. Serve às flags `--tela`, `--ferramenta`, `--paleta`, `--detalhe` e `--tour` do binário.
 #[derive(Clone, Debug, Default)]
 pub struct Abertura {
     pub pagina: Option<String>,
     pub ferramenta: Option<(String, String)>,
     pub paleta: bool,
     pub detalhe: bool,
+    /// O tour da página aberto no passo dado (0 é o primeiro).
+    pub tour: Option<usize>,
 }
 
 /// Intervalo da amostra periódica: snapshot e fila relidos no executor de fundo.
@@ -164,6 +166,9 @@ impl PanelView {
         let ligadas: Vec<_> = v.registros.iter().map(|r| r.ligada).collect();
         let ocupados: Vec<&str> = vm::paginas().map(|p| p.rotulo).collect();
         v.grupos_ferramentas = embutidas_vm::grupos(&ligadas, &ocupados);
+        if let Some(passo) = abertura.tour {
+            tours::iniciar_em(pagina.id, passo, cx);
+        }
         cx.subscribe(&v.casca, |v, _, e: &EventoCasca, cx| match e {
             EventoCasca::Mudou => v.recarregar_em(Duration::from_millis(500), cx),
             EventoCasca::Ir(id) => {

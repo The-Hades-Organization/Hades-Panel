@@ -12,7 +12,8 @@ fn tem(flag: &str) -> bool {
     std::env::args().any(|a| a == flag)
 }
 
-/// `--tela <id da página>`, `--ferramenta <ferramenta>:<tela>`, `--paleta` e `--detalhe` (primeiro gate da Fila).
+/// `--tela <id da página>`, `--ferramenta <ferramenta>:<tela>`, `--paleta`, `--detalhe` (primeiro gate da Fila) e
+/// `--tour [passo]` (o tour da página, no passo dado; sem número, o primeiro).
 fn main() {
     let modo = if tem("--dark") {
         ThemeMode::Dark
@@ -26,6 +27,7 @@ fn main() {
             .and_then(|f| f.split_once(':').map(|(a, b)| (a.to_owned(), b.to_owned()))),
         paleta: tem("--paleta"),
         detalhe: tem("--detalhe"),
+        tour: tem("--tour").then(|| valor_de("--tour").and_then(|n| n.parse().ok()).unwrap_or(0)),
     };
     gpui_platform::application().run(move |cx| {
         hades_ui::init(cx, modo);

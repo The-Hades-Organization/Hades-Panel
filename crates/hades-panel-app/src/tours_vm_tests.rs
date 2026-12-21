@@ -281,3 +281,22 @@ fn todo_passo_tem_ancora_no_codigo() {
     }
     assert!(faltam.is_empty(), "passos sem âncora no app: {faltam:#?}");
 }
+
+#[test]
+fn popover_fica_na_janela_com_o_alvo_fora_dela() {
+    // alvo inteiro abaixo da dobra: "em cima" caberia na conta, mas cairia fora da janela
+    let abaixo = Ret {
+        x: 100.0,
+        y: 1500.0,
+        w: 400.0,
+        h: 300.0,
+    };
+    let (_, y) = posicao(Some(abaixo), 300.0, 100.0, 1000.0, 800.0, None);
+    assert!(y + 100.0 <= 800.0, "y = {y}");
+    let acima = Ret {
+        y: -900.0,
+        ..abaixo
+    };
+    let (_, y) = posicao(Some(acima), 300.0, 100.0, 1000.0, 800.0, None);
+    assert!(y >= 0.0, "y = {y}");
+}

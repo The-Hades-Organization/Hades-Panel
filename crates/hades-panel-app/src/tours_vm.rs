@@ -446,12 +446,17 @@ pub fn posicao(
         Some(Lado::Direita),
         Some(Lado::Esquerda),
     ];
-    ordem
+    let (x, y) = ordem
         .into_iter()
         .flatten()
         .map(lugar)
         .find(|(_, cabe)| *cabe)
-        .map_or((centro.0, MARGEM.max(vh - h - MARGEM)), |(p, _)| p)
+        .map_or((centro.0, MARGEM.max(vh - h - MARGEM)), |(p, _)| p);
+    // alvo fora da área visível (rolado para baixo ou para cima): o popover fica dentro da janela, na borda mais perto
+    (
+        x.min(vw - w - MARGEM).max(MARGEM),
+        y.min(vh - h - MARGEM).max(MARGEM),
+    )
 }
 
 /// O véu em volta do alvo: os quatro retângulos que escurecem a janela menos a caixa `alvo` (com `folga`).

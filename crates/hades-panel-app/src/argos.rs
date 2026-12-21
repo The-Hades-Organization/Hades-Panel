@@ -59,19 +59,50 @@ pub fn estado_de(rc: Option<i32>, saida: &str) -> Estado {
     Estado::Campos(campos)
 }
 
-/// Roda `argos-app --json`. Bloqueia: chame no executor de fundo.
+/// Quanto o `argos-app --json` tem para responder: versão sem `--json` ignora a flag e abre a janela, que nunca sai.
+const PRAZO_JSON: std::time::Duration = std::time::Duration::from_secs(3);
+
+/// Roda `argos-app --json`; passado o [`PRAZO_JSON`], mata o processo e fica em [`Estado::SemEstado`]. Bloqueia: chame
+/// no executor de fundo.
 pub fn consultar() -> Estado {
     let Some(bin) = achar(std::env::var_os("PATH").as_deref()) else {
         return Estado::NaoInstalado;
     };
-    match Command::new(bin)
+    let mut filho = match Command::new(bin)
         .arg("--json")
         .stdin(Stdio::null())
-        .output()
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
     {
-        Ok(out) => estado_de(out.status.code(), &String::from_utf8_lossy(&out.stdout)),
-        Err(e) => Estado::Falhou(e.to_string()),
-    }
+        Ok(f) => f,
+        Err(e) => return Estado::Falhou(e.to_string()),
+    };
+    // a saída é lida numa thread, para o pipe cheio não travar o filho enquanto o prazo corre
+    let leitor = filho.stdout.take().map(|mut o| {
+        std::thread::spawn(move || {
+            let mut s = String::new();
+            let _ = std::io::Read::read_to_string(&mut o, &mut s);
+            s
+        })
+    });
+    let inicio = std::time::Instant::now();
+    let rc = loop {
+        match filho.try_wait() {
+            Ok(Some(st)) => break st.code(),
+            Ok(None) if inicio.elapsed() < PRAZO_JSON => {
+                std::thread::sleep(std::time::Duration::from_millis(50));
+            }
+            Ok(None) => {
+                let _ = filho.kill();
+                let _ = filho.wait();
+                return Estado::SemEstado;
+            }
+            Err(e) => return Estado::Falhou(e.to_string()),
+        }
+    };
+    let saida = leitor.and_then(|t| t.join().ok()).unwrap_or_default();
+    estado_de(rc, &saida)
 }
 
 /// Abre a janela do Argos num processo à parte.

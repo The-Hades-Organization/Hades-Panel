@@ -419,21 +419,46 @@ pub fn tela(
     extras: Vec<gpui::AnyElement>,
     cx: &App,
 ) -> gpui::AnyElement {
+    let cabeca = || {
+        ancora(
+            "tour-usage",
+            PageHeader::new("Consumo")
+                .description(descricao.to_owned())
+                .action(tours::botao("usage", cx)),
+        )
+    };
+    // lendo e calculando ficam dentro da página, com o cabeçalho (e o [?] do tour) já no lugar
+    let espera = |corpo: gpui::AnyElement| {
+        div()
+            .flex_1()
+            .min_w_0()
+            .flex()
+            .flex_col()
+            .gap(px(24.0))
+            .p(px(24.0))
+            .child(cabeca())
+            .child(div().flex_1().flex().child(corpo))
+            .into_any_element()
+    };
     let vm = match e {
         Estado::Lendo => {
-            return div()
-                .flex_1()
-                .flex()
-                .items_center()
-                .justify_center()
-                .child(Spinner::new("consumo-lendo"))
-                .into_any_element();
+            return espera(
+                div()
+                    .flex_1()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(Spinner::new("consumo-lendo"))
+                    .into_any_element(),
+            );
         }
         Estado::Calculando => {
-            return EmptyState::new("Calculando o consumo…")
-                .hint("Leva alguns segundos.")
-                .fill()
-                .into_any_element();
+            return espera(
+                EmptyState::new("Calculando o consumo…")
+                    .hint("Leva alguns segundos.")
+                    .fill()
+                    .into_any_element(),
+            );
         }
         Estado::Pronto(vm) => vm,
     };
@@ -447,12 +472,7 @@ pub fn tela(
         .flex_col()
         .gap(px(24.0))
         .p(px(24.0))
-        .child(ancora(
-            "tour-usage",
-            PageHeader::new("Consumo")
-                .description(descricao.to_owned())
-                .action(tours::botao("usage", cx)),
-        ))
+        .child(cabeca())
         .child(
             div()
                 .flex()

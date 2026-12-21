@@ -311,7 +311,7 @@ impl RemotoView {
                             .font_weight(gpui::FontWeight::MEDIUM)
                             .child(*k),
                     )
-                    .child(div().flex_1().text_color(p.muted_fg).child(*v))
+                    .child(div().flex_1().min_w_0().text_color(p.muted_fg).child(*v))
             }));
         card.child(acoes).child(travas).into_any_element()
     }

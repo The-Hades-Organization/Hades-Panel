@@ -598,8 +598,17 @@ impl Render for RevisoesView {
                 .action(tours::botao("reviews", cx)),
         );
         // a prévia do tour (dados de exemplo no formato de /api/reviews) no lugar da leitura, enquanto ele roda
-        let previa =
-            tours::previa("reviews", cx).map(|v| Ok(Revisoes::de(&v, &serde_json::Value::Null)));
+        let previa = tours::previa("reviews", cx).map(|v| {
+            let mut r = Revisoes::de(&v, &serde_json::Value::Null);
+            // o exemplo do tour não traz maxParallel: vale o teto real (senão "até 0 em paralelo")
+            if r.max_paralelo == 0 {
+                r.max_paralelo = match &self.dados {
+                    Some(Ok(real)) if real.max_paralelo > 0 => real.max_paralelo,
+                    _ => 3,
+                };
+            }
+            Ok(r)
+        });
         let corpo: Vec<AnyElement> = match previa.or_else(|| self.dados.clone()) {
             None => vec![EmptyState::new("Lendo as revisões…").into_any_element()],
             Some(Err(e)) => vec![

@@ -51,6 +51,9 @@ pub fn kv(row: &[Value], chave: &str) -> Option<String> {
 pub fn texto_saida(rc: &str) -> String {
     if rc == "137" || rc == "143" {
         format!("estourou a memória ({rc})")
+    } else if rc.is_empty() {
+        // journal sem `rc=`: sem o "(saída )" vazio
+        "falhou".to_owned()
     } else {
         format!("falhou (saída {rc})")
     }

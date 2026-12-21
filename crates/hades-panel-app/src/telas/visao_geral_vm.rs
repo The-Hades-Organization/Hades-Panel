@@ -462,7 +462,10 @@ pub fn diagnostico(v: &Value, agora_s: f64) -> Diagnostico {
 
 /// `hb` (`overview.tsx:404`): B, KB, MB ou GB.
 pub fn hb(b: Option<f64>) -> String {
-    let Some(b) = b else { return "—".into() };
+    // `+ 0.0` tira o -0 (a soma de uma lista vazia de f64 dá -0.0)
+    let Some(b) = b.map(|b| b + 0.0) else {
+        return "—".into();
+    };
     if b >= GB {
         gb(Some(b))
     } else if b >= 1024.0 * 1024.0 {

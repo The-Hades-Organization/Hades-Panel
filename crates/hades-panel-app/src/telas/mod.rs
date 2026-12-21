@@ -75,7 +75,8 @@ pub fn gb(b: Option<f64>) -> String {
 
 /// `mb` de `app.tsx:93`: MB inteiros abaixo de 1 GB.
 pub fn mb(b: Option<f64>) -> String {
-    match b {
+    // `+ 0.0` tira o -0 (a soma de uma lista vazia de f64 dá -0.0)
+    match b.map(|b| b + 0.0) {
         None => "—".into(),
         Some(b) if b >= GB => gb(Some(b)),
         Some(b) => format!("{} MB", (b / MB).round()),

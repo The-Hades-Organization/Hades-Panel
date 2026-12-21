@@ -128,6 +128,12 @@ fn disco_e_previa() {
         d.rodape
             .ends_with("Limpeza automática: ligada · última ontem")
     );
+    // sem categoria a soma é -0.0: o rodapé não mostra "-0 B"
+    assert!(
+        disco(&json!({"cats": []}))
+            .rodape
+            .starts_with("0 B no total")
+    );
     assert_eq!(previa(""), "(nada a tirar)");
     assert_eq!(previa("a\t\tb\n"), "a  b");
     let muitas = (0..20)
