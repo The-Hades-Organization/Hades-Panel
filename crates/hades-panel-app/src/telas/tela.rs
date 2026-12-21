@@ -1,4 +1,5 @@
-//! Telas com entidade própria (Orquestração, Revisões, Configurações, Execuções e as de leitura do `sistema`): criadas ao entrar na página e descartadas
+//! Telas com entidade própria (Orquestração, Revisões, Configurações, Execuções, Plugins, Logs, Documentação, Acesso
+//! remoto e as listas do `sistema`): criadas ao entrar na página e descartadas
 //! ao sair, com o view-model puro ao lado (`<tela>_vm.rs`).
 
 use std::time::Duration;
@@ -44,6 +45,10 @@ pub enum Tela {
     Herdr(Entity<super::herdr::HerdrView>),
     Consumo(Entity<super::consumo_view::ConsumoView>),
     Code(Entity<super::code::CodeView>),
+    Plugins(Entity<super::plugins::PluginsView>),
+    Logs(Entity<super::logs::LogsView>),
+    Docs(Entity<super::docs::DocsView>),
+    Remoto(Entity<super::remoto::RemotoView>),
 }
 
 impl Tela {
@@ -61,6 +66,10 @@ impl Tela {
             "herdr" => Self::Herdr(cx.new(|cx| super::herdr::HerdrView::new(env, cx))),
             "usage" => Self::Consumo(cx.new(|cx| super::consumo_view::ConsumoView::new(env, cx))),
             "code" => Self::Code(cx.new(|cx| super::code::CodeView::new(env, cx))),
+            "plugins" => Self::Plugins(cx.new(|cx| super::plugins::PluginsView::new(env, cx))),
+            "logs" => Self::Logs(cx.new(|cx| super::logs::LogsView::new(env, cx))),
+            "docs" => Self::Docs(cx.new(|cx| super::docs::DocsView::new(env, cx))),
+            "remote" => Self::Remoto(cx.new(|cx| super::remoto::RemotoView::new(env, cx))),
             _ => {
                 let l = super::sistema::Leitura::de(id)?;
                 Self::Sistema(cx.new(|cx| super::sistema::SistemaView::new(env, l, cx)))
@@ -79,6 +88,10 @@ impl Tela {
             Self::Herdr(e) => e.clone().into_any_element(),
             Self::Consumo(e) => e.clone().into_any_element(),
             Self::Code(e) => e.clone().into_any_element(),
+            Self::Plugins(e) => e.clone().into_any_element(),
+            Self::Logs(e) => e.clone().into_any_element(),
+            Self::Docs(e) => e.clone().into_any_element(),
+            Self::Remoto(e) => e.clone().into_any_element(),
         }
     }
 }

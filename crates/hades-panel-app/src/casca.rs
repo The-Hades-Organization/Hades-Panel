@@ -126,6 +126,8 @@ impl ComandoPagina {
 pub enum EventoCasca {
     /// Uma ação foi lançada ou um job parado: a amostra deve ser relida.
     Mudou,
+    /// Uma tela pediu para abrir a página `id` (o `go` do web).
+    Ir(String),
 }
 
 struct Aberta {
@@ -156,6 +158,7 @@ pub struct Casca {
     congelado: bool,
     estados_jobs: HashMap<String, String>,
     relogio: Instant,
+    busca: Option<(String, String)>,
 }
 
 struct CascaGlobal(Entity<Casca>);
@@ -265,6 +268,28 @@ pub fn limpar_comandos(dono: &str, cx: &mut App) {
     com(cx, |v, _| v.comandos.retain(|(d, _)| *d != dono));
 }
 
+/// Abre a página `id` do trilho (o "Abrir a página" do Onboarding). `busca` chega à tela de destino por
+/// [`tomar_busca`] (o `#/config?q=` do web).
+pub fn ir(id: impl Into<String>, busca: Option<String>, cx: &mut App) {
+    let id = id.into();
+    com(cx, |v, cx| {
+        v.busca = busca.map(|b| (id.clone(), b));
+        cx.emit(EventoCasca::Ir(id));
+    });
+}
+
+/// A busca pedida para a página `id` por [`ir`], uma vez só.
+pub fn tomar_busca(id: &str, cx: &mut App) -> Option<String> {
+    let c = casca(cx)?;
+    c.update(cx, |v, _| match v.busca.take() {
+        Some((p, b)) if p == id => Some(b),
+        outra => {
+            v.busca = outra;
+            None
+        }
+    })
+}
+
 /// A tela está congelada (o modo "frozen" do web): recargas periódicas pulam o tique.
 pub fn congelado(cx: &App) -> bool {
     casca(cx).is_some_and(|c| c.read(cx).congelado)
@@ -293,6 +318,7 @@ impl Casca {
             congelado: false,
             estados_jobs: HashMap::new(),
             relogio: Instant::now(),
+            busca: None,
         };
         v.carregar_acoes(cx);
         v.ler_prefs(cx);

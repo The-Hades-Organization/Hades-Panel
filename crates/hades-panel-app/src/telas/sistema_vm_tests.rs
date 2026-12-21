@@ -3,74 +3,99 @@ use serde_json::json;
 use super::*;
 
 #[test]
-fn docs_agrupa_e_abre_pelo_id() {
-    let v = json!({
-        "groups": [
-            { "title": "Começo", "items": [{ "id": "SKILL.md", "title": "Hades" }] },
-            { "title": "Outros", "items": [{ "id": "reference/a.md", "title": "A" }, { "id": "reference/b.md", "title": "B" }] }
-        ],
-        "version": "6.56.0",
-        "path": "/skill"
-    });
-    let l = docs(&v);
-    assert_eq!(l.linha, "3 documentos · skill 6.56.0");
-    assert_eq!(l.grupos.len(), 2);
-    assert_eq!(
-        l.grupos[0].linhas[0].abre,
-        Some(Abrir::Doc("SKILL.md".into()))
-    );
-    assert_eq!(l.grupos[1].linhas[1].titulo, "B");
-}
-
-#[test]
-fn logs_sem_arquivos_mostra_so_os_documentos() {
-    let l = logs(&json!([]), &["STATUS.md", "notes.md"]);
-    assert_eq!(l.linha, "0 arquivos de log");
-    assert_eq!(l.grupos.len(), 1);
-    assert_eq!(
-        l.grupos[0].linhas[1].abre,
-        Some(Abrir::Log("doc:notes.md".into()))
-    );
-    let l = logs(&json!(["app.log"]), &[]);
-    assert_eq!(l.linha, "1 arquivo de log");
-    assert_eq!(
-        l.grupos[0].linhas[0].abre,
-        Some(Abrir::Log("file:app.log".into()))
-    );
-}
-
-#[test]
-fn qualidade_segue_a_ordem_dos_grupos_e_marca_o_estado() {
+fn qualidade_pacotes_conflitos_e_grupos_com_os_botoes() {
     let v = json!({
         "rules": [
-            { "id": "t1", "group": "testes", "state": "on", "effSeverity": "bloqueante", "text": "Teste por atômica" },
-            { "id": "l1", "group": "linguagem", "state": "off", "effSeverity": "alta" },
+            { "id": "t1", "group": "testes", "state": "on", "effSeverity": "bloqueante", "text": "Teste por atômica", "chosen": true },
+            { "id": "l1", "group": "linguagem", "state": "off", "effSeverity": "alta", "tags": ["ts"] },
             { "id": "x1", "group": "extra", "state": "on", "effSeverity": "" }
         ],
-        "conflicts": [{ "id": "c" }],
+        "packs": [{ "id": "rust", "title": "Rust", "state": "partial", "on": 1, "total": 2, "missing": ["z"], "rules": ["t1"] }],
+        "conflicts": [{ "id": "t1", "kind": "pede menos", "detail": "o projeto desliga" }],
         "project": "attlas",
         "groups": ["linguagem", "framework", "testes"]
     });
     let l = qualidade(&v);
     assert_eq!(
         l.linha,
-        "2 de 3 regras ligadas · projeto attlas · 1 conflito"
+        "2 de 3 regras ligadas · 1 bloqueante · 1 mudada por você · projeto attlas · 1 conflito"
     );
     let titulos: Vec<_> = l.grupos.iter().map(|g| g.titulo.as_str()).collect();
-    assert_eq!(titulos, ["linguagem", "testes", "extra"]);
     assert_eq!(
-        l.grupos[0].linhas[0].selo,
-        Some(("desligada".into(), Tom::Parado))
+        titulos,
+        [
+            "Pacotes",
+            "Conflitos com o projeto",
+            "Linguagem",
+            "Testes",
+            "extra"
+        ]
     );
-    assert_eq!(l.grupos[0].linhas[0].titulo, "l1");
+    let pk = &l.grupos[0].linhas[0];
+    assert_eq!(pk.detalhe, "1 de 2 ligadas · 1 fora do catálogo");
+    assert_eq!(pk.selo, Some(("parcial".into(), Tom::Aviso)));
+    let i = pk.interruptor.as_ref().unwrap();
+    assert!(!i.ligado);
     assert_eq!(
-        l.grupos[1].linhas[0].selo,
+        i.para(true).efeito,
+        Efeito::Qualidade(Qualidade::Pacote(true, "rust".into()))
+    );
+    assert_eq!(l.grupos[1].linhas[0].detalhe, "o projeto desliga.");
+    let ling = &l.grupos[2];
+    assert_eq!(ling.meta, "0 de 1 ligadas");
+    assert_eq!(
+        ling.botoes[1].efeito,
+        Efeito::Qualidade(Qualidade::Grupo(false, "linguagem".into()))
+    );
+    assert_eq!(ling.linhas[0].titulo, "l1");
+    assert_eq!(ling.linhas[0].detalhe, "ts");
+    assert_eq!(ling.linhas[0].selo, Some(("alta".into(), Tom::Aviso)));
+    assert_eq!(
+        ling.linhas[0]
+            .interruptor
+            .as_ref()
+            .unwrap()
+            .para(true)
+            .efeito,
+        Efeito::Qualidade(Qualidade::Regras(true, vec!["l1".into()]))
+    );
+    assert_eq!(l.grupos[3].linhas[0].titulo, "t1 — Teste por atômica");
+    assert_eq!(
+        l.grupos[3].linhas[0].selo,
         Some(("bloqueante".into(), Tom::Ruim))
     );
     assert_eq!(
-        l.grupos[2].linhas[0].selo,
-        Some(("ligada".into(), Tom::Parado))
+        l.grupos[4].linhas[0].selo,
+        Some(("média".into(), Tom::Parado))
     );
+    let efeitos: Vec<_> = l.botoes.iter().map(|b| b.efeito.clone()).collect();
+    assert_eq!(
+        efeitos,
+        [
+            Efeito::Qualidade(Qualidade::Todas(true)),
+            Efeito::Qualidade(Qualidade::Todas(false)),
+            Efeito::Qualidade(Qualidade::Padrao(vec![])),
+        ]
+    );
+    assert!(l.botoes[1].confirmacao.as_ref().unwrap().perigo);
+}
+
+#[test]
+fn busca_filtra_linhas_sem_acento_e_tira_grupo_vazio() {
+    let v = json!({
+        "rules": [
+            { "id": "t1", "group": "testes", "state": "on", "text": "Teste por atômica" },
+            { "id": "l1", "group": "linguagem", "state": "off", "text": "Sem any" }
+        ],
+        "groups": ["linguagem", "testes"]
+    });
+    let l = qualidade(&v);
+    let f = l.filtrada("ATOMICA");
+    assert_eq!(f.total(), 1);
+    assert_eq!(f.grupos[0].titulo, "Testes");
+    assert_eq!(l.filtrada("  ").total(), 2);
+    assert_eq!(l.filtrada("linguagem").total(), 1);
+    assert_eq!(l.filtrada("nada aqui").total(), 0);
 }
 
 #[test]
@@ -109,6 +134,24 @@ fn extensoes_resume_e_monta_o_detalhe() {
         Some(("Desligada · não instalada".into(), Tom::Parado))
     );
     assert_eq!(h[2].detalhe, "versão desconhecida (sem versão mínima)");
+    let i = h[2].interruptor.as_ref().unwrap();
+    assert!(!i.ligado);
+    assert_eq!(
+        i.para(true).efeito,
+        Efeito::Extensao {
+            ligar: true,
+            nome: "cardinal".into()
+        }
+    );
+    assert!(
+        h[0].interruptor
+            .as_ref()
+            .unwrap()
+            .desligar
+            .confirmacao
+            .is_some()
+    );
+    assert_eq!(h[0].copiar.as_deref(), Some("Instale o herdr."));
     let Some(Abrir::Texto(t)) = &h[0].abre else {
         panic!("herdr abre o detalhe")
     };

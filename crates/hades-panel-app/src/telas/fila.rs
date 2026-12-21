@@ -8,8 +8,8 @@ use gpui::{
     Styled, div, px, relative,
 };
 use hades_ui::components::{
-    AreaChart, Card, ChartSeries, Dot, EmptyState, Fio, FioState, PageHeader, Segmented,
-    StatusBadge,
+    AreaChart, Button, ButtonKind, ButtonSize, Card, ChartSeries, Dot, EmptyState, Fio, FioState,
+    PageHeader, Segmented, StatusBadge,
 };
 use hades_ui::tokens::size;
 use hades_ui::{Palette, Tone, palette};
@@ -21,8 +21,20 @@ use super::{GB, arr, cauda, decimal_pt, dur, gb, mb, num, plural, sim, texto};
 
 /// `DONE_SHOWN` de `queue.tsx:9`.
 const CONCLUIDOS: usize = 4;
-/// Linhas do journal na tela (`Mostrar 15` de `queue.tsx:226`).
+/// Linhas do journal na tela (`Mostrar 15` de `queue.tsx:234`); com "Mostrar 60", até [`JOURNAL_TUDO`].
 const JOURNAL: usize = 15;
+/// O que o view-model guarda do journal: o "Mostrar 60" do web.
+const JOURNAL_TUDO: usize = 60;
+
+/// O "Mostrar 60" do histórico, que vale enquanto o painel está aberto (o `showAll` do web).
+#[derive(Default)]
+struct HistoricoTodo(bool);
+
+impl gpui::Global for HistoricoTodo {}
+
+fn historico_todo(cx: &App) -> bool {
+    cx.try_global::<HistoricoTodo>().is_some_and(|h| h.0)
+}
 const JANELA_MS: i64 = 60 * 60 * 1000;
 
 /// `kv` de `queue.tsx:7`: os campos `k=v` a partir do sétimo.
@@ -395,7 +407,7 @@ impl FilaVm {
                 .rev()
                 .filter_map(Value::as_array)
                 .filter(|r| r.len() >= 6)
-                .take(JOURNAL)
+                .take(JOURNAL_TUDO)
                 .map(|r| evento(r))
                 .collect(),
             fora: arr(&x["bypass"])
@@ -594,7 +606,7 @@ pub fn tela(pr: Props<'_>, cx: &App) -> gpui::AnyElement {
                 .child(medidor(&p, vm)),
         )
         .child(graficos(&p, pr.historico));
-    pagina = pagina.child(journal(&p, vm));
+    pagina = pagina.child(journal(&p, vm, historico_todo(cx)));
     if !vm.fora.is_empty() {
         pagina = pagina.child(
             Card::new()
@@ -1009,14 +1021,26 @@ fn graficos(p: &Palette, h: &HistoricoFila) -> impl IntoElement {
         .into_any_element()
 }
 
-fn journal(p: &Palette, vm: &FilaVm) -> Card {
+fn journal(p: &Palette, vm: &FilaVm, tudo: bool) -> Card {
+    let alternar = Button::new(
+        "fila-historico-todo",
+        if tudo { "Mostrar 15" } else { "Mostrar 60" },
+    )
+    .kind(ButtonKind::Ghost)
+    .size(ButtonSize::Xs)
+    .on_click(move |_, window, cx| {
+        cx.set_global(HistoricoTodo(!tudo));
+        window.refresh();
+    });
     let card = Card::new()
         .title("Histórico da fila")
-        .meta("mais recente primeiro");
+        .meta("mais recente primeiro")
+        .action(alternar);
     if vm.journal.is_empty() {
         return card.child(EmptyState::new("Journal vazio"));
     }
-    card.children(vm.journal.iter().map(|e| {
+    let n = if tudo { JOURNAL_TUDO } else { JOURNAL };
+    card.children(vm.journal.iter().take(n).map(|e| {
         div()
             .flex()
             .items_center()

@@ -1,9 +1,12 @@
-//! View-model de Branch e PRs, Notificações, Onboarding, Plugins e Herdr (`pages/code.tsx`, `notify.tsx`,
-//! `onboard.tsx`, `plugins.tsx`, `herdr.tsx`): o JSON do core vira os grupos de linhas do `sistema_vm`.
+//! View-model de Branch e PRs, Notificações, Onboarding e Herdr (`pages/code.tsx`, `notify.tsx`, `onboard.tsx`,
+//! `herdr.tsx`): o JSON do core vira os grupos de linhas do `sistema_vm`, com os botões do Onboarding.
 
+use hades_panel_core::gestao::Onboard;
+use hades_ui::IconName;
 use serde_json::Value;
 
-use super::sistema_vm::{Abrir, Grupo, Linha, Lista};
+use super::sistema_vm::{Abrir, Botao, Efeito, Grupo, Linha, Lista, Tipo};
+use crate::confirmacao::Confirmacao;
 use crate::vm::{Tom, plural};
 
 fn t(v: &Value) -> String {
@@ -37,7 +40,7 @@ fn linha(titulo: String, detalhe: String, selo: Option<(String, Tom)>) -> Linha 
         titulo,
         detalhe,
         selo,
-        abre: None,
+        ..Linha::default()
     }
 }
 
@@ -46,6 +49,7 @@ fn grupo(titulo: &str, linhas: Vec<Linha>, grupos: &mut Vec<Grupo>) {
         grupos.push(Grupo {
             titulo: titulo.into(),
             linhas,
+            ..Grupo::default()
         });
     }
 }
@@ -121,6 +125,7 @@ pub fn code(b: &Value) -> Lista {
     Lista {
         linha: juntar(&resumo),
         grupos,
+        ..Lista::default()
     }
 }
 
@@ -217,120 +222,231 @@ pub fn notify(v: &Value) -> Lista {
             plural(historico.len(), "no histórico", "no histórico"),
         ]),
         grupos,
+        ..Lista::default()
     }
 }
 
 fn passo_estado(estado: &str) -> (&'static str, Tom) {
     match estado {
-        "feito" => ("Feito", Tom::Ok),
-        "pendente" => ("Pendente", Tom::Aviso),
-        _ => ("Não se aplica", Tom::Parado),
+        "feito" => ("feito", Tom::Ok),
+        "pendente" => ("pendente", Tom::Aviso),
+        _ => ("não se aplica", Tom::Parado),
     }
 }
 
-/// `onboard status` (`onboard.tsx`): um grupo por recurso, cada passo abre o detalhe e o comando.
+/// `OB_CHOICE` de `onboard.tsx`.
+fn escolha(c: &str) -> &'static str {
+    match c {
+        "selecionada" => "escolhida",
+        "pulada" => "pulada",
+        _ => "não escolhida",
+    }
+}
+
+fn sim(v: &Value) -> bool {
+    match v {
+        Value::Bool(b) => *b,
+        Value::String(s) => !s.is_empty(),
+        Value::Null => false,
+        _ => true,
+    }
+}
+
+/// Um passo (`ObStep`): o estado, quem faz, a nota e o detalhe, o comando para copiar enquanto não feito e os botões
+/// Executar pelo Hades, Marcar como feito, Desmarcar e Abrir a página.
+fn passo(p: &Value, escolhida: bool) -> Linha {
+    let estado = s(p, "state");
+    let (rotulo, tom) = passo_estado(&estado);
+    let aberto = estado == "pendente";
+    // pendente de recurso não escolhido fica quieto: o âmbar só nas escolhidas
+    let tom = if aberto && !escolhida {
+        Tom::Parado
+    } else {
+        tom
+    };
+    let id = s(p, "id");
+    let nome = s(p, "name");
+    let comando = s(p, "command");
+    let nota = s(p, "note");
+    let detalhe = s(p, "detail");
+    let quem = if s(p, "who") == "dono" {
+        "você faz"
+    } else {
+        "o Hades faz"
+    };
+    let texto = [
+        detalhe.clone(),
+        if comando.is_empty() {
+            String::new()
+        } else {
+            format!("```\n{comando}\n```")
+        },
+    ]
+    .into_iter()
+    .filter(|x| !x.is_empty())
+    .collect::<Vec<_>>()
+    .join("\n\n");
+    let mut botoes = Vec::new();
+    if sim(&p["runnable"]) && aberto {
+        botoes.push(
+            Botao::new(
+                "Executar pelo Hades",
+                Efeito::Onboard(Onboard::Rodar(id.clone())),
+            )
+            .icone(IconName::Play)
+            .tipo(if escolhida {
+                Tipo::Primario
+            } else {
+                Tipo::Secundario
+            })
+            .confirmar(
+                Confirmacao::new("Executar este passo?")
+                    .detalhe(nome.clone())
+                    .alvo(comando.clone())
+                    .rotulo("Executar"),
+            ),
+        );
+    }
+    if sim(&p["manual"]) && aberto {
+        botoes.push(
+            Botao::new(
+                "Marcar como feito",
+                Efeito::Onboard(Onboard::Feito(id.clone())),
+            )
+            .icone(IconName::Check),
+        );
+    }
+    if sim(&p["manual"]) && estado == "feito" {
+        botoes.push(
+            Botao::new("Desmarcar", Efeito::Onboard(Onboard::Desfeito(id.clone())))
+                .tipo(Tipo::Fantasma),
+        );
+    }
+    let pagina = s(p, "page");
+    if !pagina.is_empty() {
+        botoes.push(
+            Botao::new("Abrir a página", Efeito::Ir(pagina))
+                .icone(IconName::ArrowUpRight)
+                .tipo(Tipo::Fantasma),
+        );
+    }
+    let resto = [nota, s(p, "doc")]
+        .into_iter()
+        .filter(|x| !x.is_empty())
+        .collect::<Vec<_>>();
+    Linha {
+        titulo: nome,
+        detalhe: juntar(&[[quem.to_owned()].as_slice(), resto.as_slice()].concat()),
+        selo: Some((rotulo.into(), tom)),
+        abre: (!texto.is_empty()).then_some(Abrir::Texto(texto)),
+        botoes,
+        copiar: (!comando.is_empty() && estado != "feito").then(|| {
+            if sim(&p["interactive"]) {
+                format!("! {comando}")
+            } else {
+                comando
+            }
+        }),
+        ..Linha::default()
+    }
+}
+
+fn contagem(v: &Value) -> usize {
+    v.as_array()
+        .map_or_else(|| v.as_u64().unwrap_or(0) as usize, Vec::len)
+}
+
+fn nomes(v: &Value) -> String {
+    arr(v).iter().map(t).collect::<Vec<_>>().join(", ")
+}
+
+/// `onboard status` (`onboard.tsx`): um grupo por recurso, com Escolher e Pular; cada passo com os botões dele; a
+/// página com Fazer o tour e Verificar de novo.
 pub fn onboard(v: &Value) -> Lista {
+    let mut feitos = 0;
+    let mut aplicaveis = 0;
     let grupos = arr(&v["features"])
         .iter()
-        .filter_map(|f| {
-            let linhas: Vec<Linha> = arr(&f["steps"])
-                .iter()
-                .map(|p| {
-                    let (rotulo, tom) = passo_estado(&s(p, "state"));
-                    let detalhe = s(p, "detail");
-                    let comando = s(p, "command");
-                    let texto = [
-                        detalhe,
-                        if comando.is_empty() {
-                            String::new()
-                        } else {
-                            format!("```\n{comando}\n```")
-                        },
-                    ]
-                    .into_iter()
-                    .filter(|x| !x.is_empty())
-                    .collect::<Vec<_>>()
-                    .join("\n\n");
-                    Linha {
-                        titulo: s(p, "name"),
-                        detalhe: s(p, "note"),
-                        selo: Some((rotulo.into(), tom)),
-                        abre: (!texto.is_empty()).then_some(Abrir::Texto(texto)),
-                    }
-                })
-                .collect();
-            (!linhas.is_empty()).then(|| Grupo {
-                titulo: juntar(&[s(f, "label"), s(f, "choice")]),
-                linhas,
-            })
+        .map(|f| {
+            let escolhida = s(f, "choice") == "selecionada";
+            let passos = arr(&f["steps"]);
+            let aplic = passos.iter().filter(|p| s(p, "state") != "na").count();
+            let feito = passos.iter().filter(|p| s(p, "state") == "feito").count();
+            feitos += feito;
+            aplicaveis += aplic;
+            let id = s(f, "id");
+            let mut botoes = Vec::new();
+            if !escolhida {
+                botoes.push(
+                    Botao::new(
+                        "Escolher",
+                        Efeito::Onboard(Onboard::Escolher(vec![id.clone()])),
+                    )
+                    .icone(IconName::Plus),
+                );
+            }
+            if s(f, "choice") != "pulada" {
+                botoes.push(
+                    Botao::new("Pular", Efeito::Onboard(Onboard::Pular(vec![id.clone()])))
+                        .tipo(Tipo::Fantasma),
+                );
+            }
+            Grupo {
+                titulo: s(f, "label"),
+                meta: format!("{} · {feito} de {aplic} feitos", escolha(&s(f, "choice"))),
+                linhas: passos.iter().map(|p| passo(p, escolhida)).collect(),
+                botoes,
+            }
         })
         .collect();
     let pr = &v["progress"];
     let linha = if v["complete"].as_bool().unwrap_or(false) {
-        "tudo configurado".to_owned()
+        format!("Onboarding completo · {feitos} passos feitos")
     } else {
-        juntar(&[
-            plural(
-                pr["pending"].as_u64().unwrap_or(0) as usize,
-                "passo pendente",
-                "passos pendentes",
-            ),
-            plural(
-                pr["unchosen"].as_u64().unwrap_or(0) as usize,
-                "recurso sem escolha",
-                "recursos sem escolha",
-            ),
-        ])
-    };
-    Lista { linha, grupos }
-}
-
-fn pack_estado(estado: &str) -> (&'static str, Tom) {
-    match estado {
-        "ativo" => ("Ativo", Tom::Ok),
-        "desligado" => ("Desligado", Tom::Parado),
-        _ => ("Outro projeto", Tom::Parado),
-    }
-}
-
-/// `plugins list` (`plugins.tsx`): os packs com o estado; ligar e desligar ficam no web.
-pub fn plugins(v: &Value) -> Lista {
-    let packs = arr(&v["packs"]);
-    let linhas = packs
-        .iter()
-        .map(|p| {
-            let err = s(p, "error");
-            let selo = if err.is_empty() {
-                let (r, tom) = pack_estado(&s(p, "state"));
-                (r.to_owned(), tom)
+        let mut faltam = Vec::new();
+        if contagem(&pr["unchosen"]) > 0 {
+            let n = nomes(&pr["unchosen"]);
+            faltam.push(if n.is_empty() {
+                plural(
+                    contagem(&pr["unchosen"]),
+                    "recurso sem escolha",
+                    "recursos sem escolha",
+                )
             } else {
-                ("Erro".into(), Tom::Ruim)
-            };
-            let mut avisos = vec![s(p, "branch"), curto(&s(p, "commit"))];
-            if let Some(n) = p["behind"].as_u64().filter(|n| *n > 0) {
-                avisos.push(format!("{n} atrás"));
-            }
-            if p["dirty"].as_bool().unwrap_or(false) {
-                avisos.push("alterações locais".into());
-            }
-            if p["unpublished"].as_bool().unwrap_or(false) {
-                avisos.push("não publicado".into());
-            }
-            if !err.is_empty() {
-                avisos.push(err);
-            }
-            linha(s(p, "name"), juntar(&avisos), Some(selo))
-        })
-        .collect();
-    let mut grupos = Vec::new();
-    grupo("Plugins", linhas, &mut grupos);
+                format!("escolher o que preparar ({n})")
+            });
+        }
+        let pendentes = contagem(&pr["pending"]);
+        if pendentes > 0 {
+            let em = nomes(&pr["pendingFeatures"]);
+            let p = plural(pendentes, "passo pendente", "passos pendentes");
+            faltam.push(if em.is_empty() {
+                p
+            } else {
+                format!("{p} em {em}")
+            });
+        }
+        if pr["tourDone"] == false {
+            faltam.push("fazer o tour do painel".into());
+        }
+        let mut partes = vec![format!("{feitos} de {aplicaveis} passos feitos")];
+        partes.extend(
+            faltam
+                .into_iter()
+                .enumerate()
+                .map(|(i, m)| if i == 0 { format!("falta {m}") } else { m }),
+        );
+        partes.join(" · ")
+    };
     Lista {
-        linha: juntar(&[
-            plural(packs.len(), "plugin", "plugins"),
-            s(v, "version"),
-            "ligar e desligar no painel web".into(),
-        ]),
+        linha,
         grupos,
+        botoes: vec![
+            Botao::new("Fazer o tour", Efeito::Tour("onboard".into())).icone(IconName::Compass),
+            Botao::new("Verificar de novo", Efeito::Recarregar)
+                .icone(IconName::RefreshCw)
+                .tipo(Tipo::Fantasma),
+        ],
     }
 }
 
@@ -390,6 +506,7 @@ pub fn herdr(v: &Value) -> Result<Lista, String> {
                         sessao: sessao.clone(),
                         id: s(p, "id"),
                     }),
+                    ..Linha::default()
                 }
             })
             .collect();
@@ -407,6 +524,7 @@ pub fn herdr(v: &Value) -> Result<Lista, String> {
     Ok(Lista {
         linha: juntar(&resumo),
         grupos,
+        ..Lista::default()
     })
 }
 

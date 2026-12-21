@@ -1,5 +1,6 @@
 //! Telas do painel além da Visão geral: cada uma num módulo com o view-model puro e a view gpui dela.
 
+pub mod acoes_ui;
 pub mod ambiente_vm;
 pub mod claude;
 pub mod claude_vm;
@@ -11,14 +12,22 @@ pub mod consumo;
 pub mod consumo_cartoes;
 pub mod consumo_view;
 pub mod dialogos;
+pub mod docs;
+pub mod docs_vm;
 pub mod execucoes;
 pub mod fila;
 pub mod fundo;
 pub mod herdr;
 pub mod herdr_vm;
+pub mod logs;
+pub mod logs_vm;
 pub mod loop_;
 pub mod orquestracao;
 pub mod orquestracao_vm;
+pub mod plugins;
+pub mod plugins_vm;
+pub mod remoto;
+pub mod remoto_vm;
 pub mod revisoes;
 pub mod revisoes_vm;
 pub mod seletor_prs;

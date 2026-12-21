@@ -1,51 +1,52 @@
-//! Telas de leitura dos grupos Ambiente, Operação e Sistema (`pages/docs.tsx`, `logs.tsx`, `quality.tsx`,
-//! `extensoes.tsx`, `code.tsx`, `notify.tsx`, `onboard.tsx`, `plugins.tsx`, `herdr.tsx`): grupos de linhas sobre o
-//! `sistema_vm`; o documento, o log, a extensão ou o pane abre num `Sheet`. Ações que escrevem ficam no painel web.
+//! Telas de lista dos grupos Ambiente, Operação e Sistema (`pages/quality.tsx`, `extensoes.tsx`, `code.tsx`,
+//! `notify.tsx`, `onboard.tsx`, `herdr.tsx`): grupos de linhas sobre o `sistema_vm`, com os interruptores e botões do
+//! web (`acoes_ui`) e a busca; o detalhe, o log ou o pane abre num `Sheet`.
 
 use gpui::{
-    AnyElement, Context, IntoElement, ParentElement, Render, SharedString, Styled, Window, div, px,
+    AnyElement, Context, Entity, IntoElement, ParentElement, Render, SharedString, Styled, Window,
+    div, px,
 };
+use gpui_component::input::InputState;
 use hades_core::Env;
 use std::process::Command;
 
-use hades_panel_core::{PanelEnv, ambiente, amostra, config, docs, herdr, logs, qualidade};
+use hades_panel_core::{PanelEnv, ambiente, amostra, config, herdr, logs, qualidade};
 use hades_ui::components::{
-    Button, ButtonKind, ButtonSize, Card, EmptyState, Page, PageHeader, StatusBadge,
+    Button, ButtonKind, ButtonSize, Card, CopyButton, EmptyState, Page, PageHeader, StatusBadge,
+    Switch, TextField,
 };
 use hades_ui::palette;
 use hades_ui::tokens::{FONT_MONO, size};
 use serde_json::Value;
 
+use super::acoes_ui::{self, botao, disparar};
 use super::ambiente_vm;
-use super::sistema_vm::{self, Abrir, Lista};
+use super::sistema_vm::{self, Abrir, Botao, Lista};
 use super::{Arquivo, arquivo_sheet, panel_env, recarga_periodica, tone};
 use crate::vm::{Tarefa, plural};
 
-/// Qual das telas de leitura.
+/// Qual das telas de lista.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Leitura {
-    Docs,
-    Logs,
     Qualidade,
     Extensoes,
     Code,
     Notify,
     Onboard,
-    Plugins,
     Herdr,
 }
+
+/// A partir de quantas linhas a tela ganha a busca.
+const COM_BUSCA: usize = 8;
 
 impl Leitura {
     pub fn de(id: &str) -> Option<Self> {
         Some(match id {
-            "docs" => Self::Docs,
-            "logs" => Self::Logs,
             "quality" => Self::Qualidade,
             "extensoes" => Self::Extensoes,
             "code" => Self::Code,
             "notify" => Self::Notify,
             "onboard" => Self::Onboard,
-            "plugins" => Self::Plugins,
             "herdr" => Self::Herdr,
             _ => return None,
         })
@@ -53,41 +54,32 @@ impl Leitura {
 
     fn titulo(self) -> &'static str {
         match self {
-            Self::Docs => "Documentação",
-            Self::Logs => "Logs",
             Self::Qualidade => "Qualidade",
             Self::Extensoes => "Extensões",
             Self::Code => "Branch e PRs",
             Self::Notify => "Notificações",
             Self::Onboard => "Onboarding",
-            Self::Plugins => "Plugins",
             Self::Herdr => "Herdr",
         }
     }
 
     fn descricao(self) -> &'static str {
         match self {
-            Self::Docs => "SKILL.md, referências e changelog",
-            Self::Logs => "Arquivos de log e documentos de estado do ambiente",
             Self::Qualidade => {
-                "Regras de qualidade que entram nos briefs, na entrega, no inbox e na revisão"
+                "Regras de qualidade: ligue e desligue o que entra nos briefs, na entrega, no inbox e na revisão"
             }
             Self::Extensoes => "Ferramentas externas: instalada, versão, saúde",
             Self::Code => "A base do hades/local, as PRs incluídas e os conflitos do rebuild",
             Self::Notify => "Canais, vigia e as últimas 50 notificações",
-            Self::Onboard => "O que falta configurar, recurso por recurso",
-            Self::Plugins => "Plugins instalados; ligar e desligar ficam no painel web",
+            Self::Onboard => {
+                "Escolher só marca o recurso: nada roda. O Hades só executa um passo com o seu ok; túnel público, login, sudo e tokens são seus: mostramos só o comando. Comando com ! na frente: rode no Claude Code com o !."
+            }
             Self::Herdr => "Sessões, workspaces e panes do herdr, só leitura",
         }
     }
 
     fn vazio(self) -> (&'static str, &'static str) {
         match self {
-            Self::Docs => (
-                "Nenhum documento",
-                "A skill instalada não tem documentos para listar.",
-            ),
-            Self::Logs => ("Nenhum log", "Os .log do diretório de dados aparecem aqui."),
             Self::Qualidade => (
                 "Nenhuma regra",
                 "O catálogo de qualidade da skill está vazio.",
@@ -105,7 +97,6 @@ impl Leitura {
                 "Nada a configurar",
                 "Nenhum recurso declarado pelo onboarding.",
             ),
-            Self::Plugins => ("Nenhum plugin", "Nenhum pack instalado."),
             Self::Herdr => ("Nenhum pane", "A sessão do herdr não tem workspaces."),
         }
     }
@@ -117,8 +108,6 @@ impl Leitura {
 
     fn ler(self, e: &PanelEnv) -> Result<Lista, String> {
         Ok(match self {
-            Self::Docs => sistema_vm::docs(&docs::docs_index(e)),
-            Self::Logs => sistema_vm::logs(&logs::log_files_json(e), logs::DOCS_ALLOWED),
             Self::Qualidade => sistema_vm::qualidade(&qualidade::quality_state(e)),
             Self::Extensoes => {
                 let valores = config::state_json(e)
@@ -128,8 +117,8 @@ impl Leitura {
             }
             Self::Code => ambiente_vm::code(&amostra::snapshot(e)["branch"]),
             Self::Notify => ambiente_vm::notify(&ambiente::notify_status(e)?),
-            Self::Onboard => ambiente_vm::onboard(&ambiente::onboard_status(e, true)?),
-            Self::Plugins => ambiente_vm::plugins(&ambiente::plugins_list(e)?),
+            // "Verificar de novo" mede tudo, como o web (sem `--quick`)
+            Self::Onboard => ambiente_vm::onboard(&ambiente::onboard_status(e, false)?),
             Self::Herdr => return ambiente_vm::herdr(&herdr::overview(e, None)),
         })
     }
@@ -150,10 +139,10 @@ fn ext_list() -> Result<Value, String> {
         .map_err(|e| format!("hades ext list não devolveu JSON: {e}"))
 }
 
-/// Texto do `Sheet`: o documento em markdown; o log como bloco de código.
+/// Texto do `Sheet`: o texto já montado em markdown; o log e o pane como bloco de código.
 fn abrir_texto(e: &PanelEnv, a: &Abrir) -> Result<Value, String> {
     match a {
-        Abrir::Doc(id) => docs::doc_text(e, id)
+        Abrir::Doc(id) => hades_panel_core::docs::doc_text(e, id)
             .map(|v| serde_json::json!({ "file": id, "text": v["text"] }))
             .map_err(|e| e.message),
         Abrir::Log(src) => logs::read_log(e, src, logs::LOG_LINES_DEFAULT, None, &[])
@@ -174,6 +163,9 @@ pub struct SistemaView {
     dados: Option<Result<Lista, String>>,
     tarefa: Tarefa,
     detalhe: Option<Arquivo>,
+    busca: Option<Entity<InputState>>,
+    /// Um efeito rodando: os botões esperam.
+    ocupado: bool,
 }
 
 impl SistemaView {
@@ -184,6 +176,8 @@ impl SistemaView {
             dados: None,
             tarefa: Tarefa::default(),
             detalhe: None,
+            busca: None,
+            ocupado: false,
         };
         v.recarregar(cx);
         if leitura.viva() {
@@ -230,67 +224,171 @@ impl SistemaView {
         .detach();
     }
 
+    /// O clique de um botão: confirma, roda o efeito e relê a tela.
+    fn clicar(&mut self, b: Botao, window: &mut Window, cx: &mut Context<Self>) {
+        use sistema_vm::Efeito;
+        if b.efeito == Efeito::Recarregar {
+            self.recarregar(cx);
+            return;
+        }
+        // os botões esperam o IO de um efeito sem confirmação; com confirmação o dono pode cancelar
+        let io = !matches!(b.efeito, Efeito::Ir(_) | Efeito::Tour(_));
+        if io && b.confirmacao.is_none() {
+            self.ocupado = true;
+            cx.notify();
+        }
+        let ent = cx.entity().downgrade();
+        disparar(
+            &b,
+            self.env.clone(),
+            window,
+            cx,
+            Box::new(move |cx| {
+                let _ = ent.update(cx, |v, cx| {
+                    v.ocupado = false;
+                    v.recarregar(cx);
+                });
+            }),
+        );
+    }
+
+    fn botoes(&self, chave: &str, bs: &[Botao], cx: &mut Context<Self>) -> gpui::Div {
+        div()
+            .flex()
+            .flex_wrap()
+            .items_center()
+            .gap(px(6.0))
+            .children(bs.iter().enumerate().map(|(i, b)| {
+                let ent = cx.entity();
+                let b2 = b.clone();
+                let mut x = botao(SharedString::from(format!("{chave}-{i}")), b);
+                if self.ocupado {
+                    x = x.disabled("Esperando a ação anterior");
+                } else {
+                    x = x.on_click(move |_, window, cx| {
+                        let b = b2.clone();
+                        ent.update(cx, |v, cx| v.clicar(b, window, cx));
+                    });
+                }
+                x
+            }))
+    }
+
     fn grupo(&self, gi: usize, g: &sistema_vm::Grupo, cx: &mut Context<Self>) -> Card {
         let p = palette(cx);
-        let linhas = g.linhas.iter().enumerate().map(|(i, l)| {
-            let mut topo = div().flex().items_center().gap(px(12.0)).child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .truncate()
-                    .child(SharedString::from(l.titulo.clone())),
-            );
-            if let Some((rotulo, tom)) = &l.selo {
-                topo = topo.child(StatusBadge::new(
-                    SharedString::from(rotulo.clone()),
-                    tone(*tom),
-                ));
-            }
-            if let Some(a) = l.abre.clone() {
-                let ent = cx.entity();
-                let titulo = l.titulo.clone();
+        let linhas: Vec<AnyElement> = g
+            .linhas
+            .iter()
+            .enumerate()
+            .map(|(i, l)| {
+                let n = gi * 10_000 + i;
+                let mut topo = div().flex().items_center().gap(px(12.0));
+                if let Some(it) = &l.interruptor {
+                    let ent = cx.entity();
+                    let it2 = it.clone();
+                    topo = topo.child(
+                        Switch::new(("chave", n), it.ligado)
+                            .label(it.para(!it.ligado).rotulo.clone())
+                            .disabled(self.ocupado)
+                            .on_change(move |on, window, cx| {
+                                let b = it2.para(on).clone();
+                                ent.update(cx, |v, cx| v.clicar(b, window, cx));
+                            }),
+                    );
+                }
                 topo = topo.child(
-                    Button::new(("abrir", gi * 10_000 + i), "Abrir")
-                        .kind(ButtonKind::Ghost)
-                        .size(ButtonSize::Xs)
-                        .on_click(move |_, _, cx| {
-                            let (a, titulo) = (a.clone(), titulo.clone());
-                            ent.update(cx, |v, cx| v.abrir(a, titulo, cx));
-                        }),
-                );
-            }
-            let mut linha = div()
-                .flex()
-                .flex_col()
-                .gap(px(2.0))
-                .py(px(8.0))
-                .border_b_1()
-                .border_color(p.border)
-                .child(topo);
-            if !l.detalhe.is_empty() {
-                linha = linha.child(
                     div()
-                        .font_family(FONT_MONO)
-                        .text_size(px(size::META))
-                        .text_color(p.muted_fg)
+                        .flex_1()
+                        .min_w_0()
                         .truncate()
-                        .child(SharedString::from(l.detalhe.clone())),
+                        .child(SharedString::from(l.titulo.clone())),
                 );
-            }
-            linha
-        });
-        Card::new()
+                if let Some((rotulo, tom)) = &l.selo {
+                    topo = topo.child(StatusBadge::new(
+                        SharedString::from(rotulo.clone()),
+                        tone(*tom),
+                    ));
+                }
+                if let Some(a) = l.abre.clone() {
+                    let ent = cx.entity();
+                    let titulo = l.titulo.clone();
+                    topo = topo.child(
+                        Button::new(("abrir", n), "Abrir")
+                            .kind(ButtonKind::Ghost)
+                            .size(ButtonSize::Xs)
+                            .on_click(move |_, _, cx| {
+                                let (a, titulo) = (a.clone(), titulo.clone());
+                                ent.update(cx, |v, cx| v.abrir(a, titulo, cx));
+                            }),
+                    );
+                }
+                let mut linha = div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(4.0))
+                    .py(px(8.0))
+                    .border_b_1()
+                    .border_color(p.border)
+                    .child(topo);
+                if !l.detalhe.is_empty() {
+                    linha = linha.child(
+                        div()
+                            .text_size(px(size::META))
+                            .text_color(p.muted_fg)
+                            .child(SharedString::from(l.detalhe.clone())),
+                    );
+                }
+                if let Some(c) = &l.copiar {
+                    linha = linha.child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(4.0))
+                            .bg(p.muted)
+                            .pl(px(12.0))
+                            .pr(px(4.0))
+                            .py(px(4.0))
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .font_family(FONT_MONO)
+                                    .text_size(px(size::META))
+                                    .child(SharedString::from(c.clone())),
+                            )
+                            .child(
+                                CopyButton::new(("copiar", n), SharedString::from(c.clone()))
+                                    .label("Copiar")
+                                    .icon_only(),
+                            ),
+                    );
+                }
+                if !l.botoes.is_empty() {
+                    linha = linha.child(self.botoes(&format!("l{n}"), &l.botoes, cx));
+                }
+                linha.into_any_element()
+            })
+            .collect();
+        let meta = if g.meta.is_empty() {
+            plural(g.linhas.len(), "item", "itens")
+        } else {
+            g.meta.clone()
+        };
+        let mut card = Card::new()
             .title(SharedString::from(g.titulo.clone()))
-            .meta(plural(g.linhas.len(), "item", "itens"))
-            .child(div().flex().flex_col().children(linhas))
+            .meta(meta);
+        if !g.botoes.is_empty() {
+            card = card.action(self.botoes(&format!("g{gi}"), &g.botoes, cx));
+        }
+        card.child(div().flex().flex_col().children(linhas))
     }
 }
 
 impl Render for SistemaView {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = palette(cx);
         let l = self.leitura;
-        let header = PageHeader::new(l.titulo()).description(l.descricao());
+        let mut header = PageHeader::new(l.titulo()).description(l.descricao());
         let corpo: Vec<AnyElement> = match self.dados.clone() {
             None => vec![EmptyState::new("Lendo…").into_any_element()],
             Some(Err(e)) => vec![
@@ -299,6 +397,9 @@ impl Render for SistemaView {
                     .into_any_element(),
             ],
             Some(Ok(lista)) => {
+                if !lista.botoes.is_empty() {
+                    header = header.action(self.botoes("pagina", &lista.botoes, cx));
+                }
                 let mut out = vec![
                     div()
                         .text_size(px(size::META))
@@ -306,11 +407,39 @@ impl Render for SistemaView {
                         .child(SharedString::from(lista.linha.clone()))
                         .into_any_element(),
                 ];
+                let total = lista.total();
+                let mut vista = lista.clone();
+                if total > COM_BUSCA {
+                    let campo = acoes_ui::campo(
+                        &mut self.busca,
+                        "Buscar por nome, id ou grupo",
+                        window,
+                        cx,
+                    );
+                    let q = acoes_ui::valor(&self.busca, cx);
+                    vista = lista.filtrada(&q);
+                    let mut barra = div()
+                        .flex()
+                        .items_center()
+                        .gap(px(12.0))
+                        .child(div().w(px(320.0)).child(TextField::new(&campo)));
+                    if !q.trim().is_empty() {
+                        barra = barra
+                            .child(acoes_ui::meta(&p, format!("{} de {total}", vista.total())));
+                    }
+                    out.push(barra.into_any_element());
+                }
                 if lista.grupos.iter().all(|g| g.linhas.is_empty()) {
                     let (t, h) = l.vazio();
                     out.push(EmptyState::new(t).hint(h).into_any_element());
+                } else if vista.total() == 0 {
+                    out.push(
+                        EmptyState::new("Nada encontrado")
+                            .hint("Nenhuma linha com esses termos.")
+                            .into_any_element(),
+                    );
                 }
-                for (i, g) in lista.grupos.iter().enumerate() {
+                for (i, g) in vista.grupos.iter().enumerate() {
                     out.push(self.grupo(i, g, cx).into_any_element());
                 }
                 out

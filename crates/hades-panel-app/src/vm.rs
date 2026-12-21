@@ -163,6 +163,15 @@ pub const GRUPOS: &[(&str, &[Pagina])] = &[
                     "Canais, vigia e as últimas 50 notificações",
                 )
             },
+            Pagina {
+                pronta: true,
+                ..pagina(
+                    "remote",
+                    "Acesso remoto",
+                    IconName::Earth,
+                    "Abrir o painel fora da máquina pelo túnel, com a conta do GitHub e a chave de acesso",
+                )
+            },
         ],
     ),
     (

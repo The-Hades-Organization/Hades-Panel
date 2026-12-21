@@ -120,3 +120,25 @@ fn historico_guarda_so_a_ultima_hora() {
     assert_eq!(h.serie(|p| p.rodando), [1.0, 1.0]);
     assert_eq!(h.serie(|p| p.livre_gb), [8.0, 8.0]);
 }
+
+#[test]
+fn journal_guarda_ate_60_para_o_mostrar_tudo() {
+    let mut f = fila();
+    let linhas: Vec<Value> = (0..70)
+        .map(|i| {
+            json!([
+                format!("2026-11-23T10:{:02}:00", i % 60),
+                "enqueue",
+                "test",
+                format!("g{i}"),
+                "2G",
+                "/x",
+                "waited=0s"
+            ])
+        })
+        .collect();
+    f["journal"] = json!(linhas);
+    let vm = FilaVm::de(&f);
+    assert_eq!(vm.journal.len(), JOURNAL_TUDO);
+    assert_eq!(vm.journal[0].gate, "g69");
+}
