@@ -707,12 +707,13 @@ impl RevisoesView {
                 Some(s) if !s.ok => "Simulação recusada",
                 _ => "Simulação",
             };
+            let pronto = matches!(s, Some(s) if s.ok);
             div()
                 .flex()
                 .flex_col()
                 .gap(px(16.0))
                 .child(
-                    div().child(
+                    div().flex().child(
                         Button::new("rev-loop-voltar", "Voltar ao formulário")
                             .kind(ButtonKind::Ghost)
                             .size(ButtonSize::Xs)
@@ -742,9 +743,11 @@ impl RevisoesView {
                         .gap(px(6.0))
                         .child(rotulo(titulo))
                         .child(corpo)
-                        .child(dica(
-                            "Só o plano da próxima rodada: nada foi revisado nem publicado. Se ele estiver bom, inicie daqui.".into(),
-                        )),
+                        .when(pronto, |d| {
+                            d.child(dica(
+                                "Só o plano da próxima rodada: nada foi revisado nem publicado. Se ele estiver bom, inicie daqui.".into(),
+                            ))
+                        }),
                 )
         });
 
@@ -771,7 +774,7 @@ impl RevisoesView {
                             estado.unwrap_or_else(|| "rodando".into())
                         ))
                         .child(
-                            div().child(
+                            div().flex().child(
                                 Button::new("rev-loop-parar", "Parar o loop")
                                     .kind(ButtonKind::GhostDestructive)
                                     .size(ButtonSize::Xs)
