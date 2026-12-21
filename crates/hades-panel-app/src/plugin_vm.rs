@@ -160,6 +160,17 @@ pub struct Manifesto {
     /// Diálogos que os scripts registram (`registerDialog('<id>', …)`), achados no fonte.
     pub dialogos_script: Vec<String>,
     pub dialogos: Vec<DialogoDecl>,
+    /// `panel.runFlags`: passos opcionais do `run-hades` no diálogo Subir, sem `tunnel` e `rebuild` (do núcleo).
+    pub run_flags: Vec<RunFlag>,
+}
+
+/// Um passo ligável do `run-hades` (`--<chave>` e `--no-<chave>`); o padrão vem da chave `config`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct RunFlag {
+    pub chave: String,
+    pub rotulo: String,
+    pub dica: String,
+    pub config: Option<String>,
 }
 
 impl Manifesto {
@@ -223,6 +234,18 @@ impl Manifesto {
             }
         }
         let dialogos = lista("dialogs").into_iter().filter_map(dialogo).collect();
+        let run_flags = lista("runFlags")
+            .into_iter()
+            .filter_map(|f| {
+                let chave = texto(f, "key").filter(|k| rota_valida(k))?;
+                (chave != "tunnel" && chave != "rebuild").then(|| RunFlag {
+                    rotulo: texto(f, "label").unwrap_or_else(|| chave.clone()),
+                    dica: texto(f, "hint").unwrap_or_default(),
+                    config: texto(f, "config"),
+                    chave,
+                })
+            })
+            .collect();
         Self {
             nome: texto(plugin, "name"),
             paginas,
@@ -232,6 +255,7 @@ impl Manifesto {
             scripts,
             dialogos_script: Vec::new(),
             dialogos,
+            run_flags,
         }
     }
 

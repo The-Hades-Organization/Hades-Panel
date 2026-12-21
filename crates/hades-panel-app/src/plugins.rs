@@ -35,8 +35,8 @@ use crate::acoes::Pedido;
 use crate::casca::{self, ComandoPagina};
 use crate::navegacao;
 use crate::plugin_vm::{
-    self, Campo, Destino, DialogoDecl, GrupoTrilho, Manifesto, PaginaPlugin, Rota, TipoCampo,
-    ValorCampo, Vista,
+    self, Campo, Destino, DialogoDecl, GrupoTrilho, Manifesto, PaginaPlugin, Rota, RunFlag,
+    TipoCampo, ValorCampo, Vista,
 };
 use crate::telas::{panel_env, recarga_periodica};
 use crate::vm::{self, Tarefa};
@@ -123,6 +123,11 @@ pub fn paginas(cx: &App) -> Vec<PaginaPlugin> {
             .cloned()
             .collect()
     })
+}
+
+/// Os passos ligáveis do `run-hades` que o plugin declara (`panel.runFlags`).
+pub fn run_flags(cx: &App) -> Vec<RunFlag> {
+    plugins(cx).map_or_else(Vec::new, |p| p.read(cx).manifesto.run_flags.clone())
 }
 
 pub fn pagina(id: &str, cx: &App) -> Option<PaginaPlugin> {

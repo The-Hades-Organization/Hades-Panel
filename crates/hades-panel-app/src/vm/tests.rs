@@ -3,15 +3,15 @@ use serde_json::json;
 use super::*;
 
 #[test]
-fn trilho_tem_os_cinco_grupos_e_as_paginas_prontas() {
+fn trilho_tem_os_cinco_grupos_e_as_paginas() {
     let grupos: Vec<&str> = GRUPOS.iter().map(|g| g.0).collect();
     assert_eq!(
         grupos,
         ["Ambiente", "Loop", "Operação", "Ferramentas", "Sistema"]
     );
-    let prontas: Vec<&str> = paginas().filter(|p| p.pronta).map(|p| p.id).collect();
+    let ids: Vec<&str> = paginas().map(|p| p.id).collect();
     assert_eq!(
-        prontas,
+        ids,
         [
             VISAO_GERAL,
             "code",
@@ -129,8 +129,8 @@ fn snapshot() -> serde_json::Value {
     json!({
         "overall": "partial", "paused": false,
         "services": [
-            { "name": "api", "enabled": true, "ready": true },
-            { "name": "web", "enabled": true, "ready": false },
+            { "name": "api", "enabled": true, "ready": true, "logs": { "errors": 2, "warns": 1 } },
+            { "name": "web", "enabled": true, "ready": false, "logs": { "errors": 1, "warns": 0 } },
             { "name": "bot", "enabled": false, "ready": false },
         ],
         "slice": { "used": 7.0 * 1024.0 * 1024.0 * 1024.0, "max": 10.0 * 1024.0 * 1024.0 * 1024.0 },
@@ -140,6 +140,11 @@ fn snapshot() -> serde_json::Value {
         "instance": { "project": "demo" },
         "versionCheck": { "local": "7.0.0" },
         "gates": [],
+        "containers": [
+            { "service": "db", "state": "running", "mem": 300.0 * 1024.0 * 1024.0 },
+            { "service": "cache", "state": "exited" },
+            { "service": "migra", "state": "exited", "oneshot": true },
+        ],
     })
 }
 
@@ -170,8 +175,12 @@ fn visao_geral_monta_estado_fatos_e_leituras() {
             ("Serviços prontos", "1 / 2", "1 desligado"),
             ("Memória do Hades", "7,0 GB", "70% do teto de 10,0 GB"),
             ("Fila de gates", "3", "1 rodando · 2 esperando"),
+            ("Infra docker", "1 / 2", "300 MB em uso"),
+            ("Erros nos logs", "3", "últimos 15 min · 1 aviso"),
         ]
     );
+    assert_eq!(v.leituras[4].tom, Some(Tom::Aviso));
+    assert_eq!(v.leituras[5].tom, Some(Tom::Ruim));
     assert_eq!(v.leituras[2].tom, Some(Tom::Aviso));
     assert_eq!(v.leituras[3].tom, Some(Tom::Aviso));
 }

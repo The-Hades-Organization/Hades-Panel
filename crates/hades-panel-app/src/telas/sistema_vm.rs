@@ -1,5 +1,5 @@
-//! View-model das telas de lista dos grupos Sistema e Ambiente (Qualidade e Extensões aqui; Onboarding, Notificações e
-//! Branch e PRs em `ambiente_vm`): o JSON das rotas vira grupos de linhas que abrem um arquivo e carregam os botões e
+//! View-model das telas de lista dos grupos Sistema e Operação (Qualidade e Extensões aqui; Onboarding e Notificações em
+//! `ambiente_vm`): o JSON das rotas vira grupos de linhas que abrem um arquivo e carregam os botões e
 //! interruptores do web. O que cada botão faz é um [`Efeito`], que a tela executa fora da thread da interface.
 
 use hades_panel_core::gestao::{Onboard, Qualidade};
@@ -32,7 +32,7 @@ pub enum Efeito {
         nome: String,
     },
     Onboard(Onboard),
-    /// Abre a página do trilho (`go` do web).
+    /// Abre a página do trilho (`go` do web); `pagina?busca` abre já filtrada.
     Ir(String),
     /// Roda o comando de tour da página (registrado na paleta pelo dono `tour`).
     Tour(String),
@@ -116,11 +116,6 @@ pub enum Abrir {
     Log(String),
     /// Texto já pronto em markdown (passo do onboarding).
     Texto(String),
-    /// Leitura de um pane do herdr.
-    Pane {
-        sessao: String,
-        id: String,
-    },
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]

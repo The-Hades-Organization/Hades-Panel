@@ -45,7 +45,11 @@ pub fn disparar(b: &Botao, env: Env, window: &mut Window, cx: &mut App, depois: 
 
 fn rodar(b: Botao, env: Env, window: &mut Window, cx: &mut App, depois: Depois) {
     match b.efeito {
-        Efeito::Ir(id) => casca::ir(id, None, cx),
+        // `pagina?busca` abre a página já filtrada (o `#/config?q=` do web)
+        Efeito::Ir(alvo) => match alvo.split_once('?') {
+            Some((id, busca)) => casca::ir(id, Some(busca.to_owned()), cx),
+            None => casca::ir(alvo, None, cx),
+        },
         Efeito::Tour(pagina) => tour(&pagina, window, cx),
         Efeito::Recarregar => depois(cx),
         efeito => {

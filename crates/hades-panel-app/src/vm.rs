@@ -7,14 +7,13 @@ use hades_ui::components::PaletteItem;
 use hades_ui::icons::IconName;
 use serde_json::Value;
 
-/// Uma página do trilho. `pronta` diz se a página já tem tela neste app (hoje todas as do trilho têm).
+/// Uma página do trilho.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Pagina {
     pub id: &'static str,
     pub rotulo: &'static str,
     pub icone: IconName,
     pub descricao: &'static str,
-    pub pronta: bool,
 }
 
 const fn pagina(
@@ -28,7 +27,6 @@ const fn pagina(
         rotulo,
         icone,
         descricao,
-        pronta: false,
     }
 }
 
@@ -45,199 +43,144 @@ pub const GRUPOS: &[(&str, &[Pagina])] = &[
     (
         "Ambiente",
         &[
-            Pagina {
-                pronta: true,
-                ..pagina(
-                    VISAO_GERAL,
-                    "Visão geral",
-                    IconName::LayoutDashboard,
-                    "Estado, ações principais e tendência da última hora",
-                )
-            },
-            Pagina {
-                pronta: true,
-                ..pagina(
-                    "code",
-                    "Branch e PRs",
-                    IconName::GitBranch,
-                    "O que entra na branch local: base do projeto ou base + PRs",
-                )
-            },
+            pagina(
+                VISAO_GERAL,
+                "Visão geral",
+                IconName::LayoutDashboard,
+                "Estado, ações principais e tendência da última hora",
+            ),
+            pagina(
+                "code",
+                "Branch e PRs",
+                IconName::GitBranch,
+                "O que entra na branch local: base do projeto ou base + PRs",
+            ),
         ],
     ),
     (
         "Loop",
         &[
-            Pagina {
-                pronta: true,
-                ..pagina(
-                    "loop",
-                    "Loop",
-                    IconName::Repeat,
-                    "Escalações, entregas, ações em 24 h, PRs, agentes e locks",
-                )
-            },
-            Pagina {
-                pronta: true,
-                ..pagina(
-                    "orchestration",
-                    "Orquestração",
-                    IconName::Workflow,
-                    "Agentes do orquestrador, perguntas ao dono, relatórios e PRs de consolidação",
-                )
-            },
-            Pagina {
-                pronta: true,
-                ..pagina(
-                    "reviews",
-                    "Revisões",
-                    IconName::ScanSearch,
-                    "Revisões sobre PRs escolhidas; histórico das últimas 20",
-                )
-            },
-            Pagina {
-                pronta: true,
-                ..pagina(
-                    "queue",
-                    "Fila de gates",
-                    IconName::ListOrdered,
-                    "Quem roda, quem espera, memória e journal da fila",
-                )
-            },
-            Pagina {
-                pronta: true,
-                ..pagina(
-                    "usage",
-                    "Consumo",
-                    IconName::Coins,
-                    "Tokens por papel, agente e dia, e a linha de base",
-                )
-            },
+            pagina(
+                "loop",
+                "Loop",
+                IconName::Repeat,
+                "Escalações, entregas, ações em 24 h, PRs, agentes e locks",
+            ),
+            pagina(
+                "orchestration",
+                "Orquestração",
+                IconName::Workflow,
+                "Agentes do orquestrador, perguntas ao dono, relatórios e PRs de consolidação",
+            ),
+            pagina(
+                "reviews",
+                "Revisões",
+                IconName::ScanSearch,
+                "Revisões sobre PRs escolhidas; histórico das últimas 20",
+            ),
+            pagina(
+                "queue",
+                "Fila de gates",
+                IconName::ListOrdered,
+                "Quem roda, quem espera, memória e journal da fila",
+            ),
+            pagina(
+                "usage",
+                "Consumo",
+                IconName::Coins,
+                "Tokens por papel, agente e dia, e a linha de base",
+            ),
         ],
     ),
     (
         "Operação",
         &[
-            Pagina {
-                pronta: true,
-                ..pagina(
-                    "claude",
-                    "Claude",
-                    IconName::MessageSquare,
-                    "Conversa com o Claude Code no clone principal",
-                )
-            },
-            Pagina {
-                pronta: true,
-                ..pagina(
-                    "herdr",
-                    "Herdr",
-                    IconName::TerminalSquare,
-                    "Workspaces e agentes do herdr",
-                )
-            },
-            Pagina {
-                pronta: true,
-                ..pagina(
-                    "jobs",
-                    "Execuções",
-                    IconName::SquareTerminal,
-                    "Ações disparadas pelo painel, com log ao vivo",
-                )
-            },
-            Pagina {
-                pronta: true,
-                ..pagina(
-                    "logs",
-                    "Logs",
-                    IconName::ScrollText,
-                    "Serviços, builds, processos, containers e documentos do ambiente",
-                )
-            },
-            Pagina {
-                pronta: true,
-                ..pagina(
-                    "notify",
-                    "Notificações",
-                    IconName::Bell,
-                    "Canais, vigia e as últimas 50 notificações",
-                )
-            },
-            Pagina {
-                pronta: true,
-                ..pagina(
-                    "remote",
-                    "Acesso remoto",
-                    IconName::Earth,
-                    "Abrir o painel fora da máquina pelo túnel, com a conta do GitHub e a chave de acesso",
-                )
-            },
+            pagina(
+                "claude",
+                "Claude",
+                IconName::MessageSquare,
+                "Conversa com o Claude Code no clone principal",
+            ),
+            pagina(
+                "herdr",
+                "Herdr",
+                IconName::TerminalSquare,
+                "Workspaces e agentes do herdr",
+            ),
+            pagina(
+                "jobs",
+                "Execuções",
+                IconName::SquareTerminal,
+                "Ações disparadas pelo painel, com log ao vivo",
+            ),
+            pagina(
+                "logs",
+                "Logs",
+                IconName::ScrollText,
+                "Serviços, builds, processos, containers e documentos do ambiente",
+            ),
+            pagina(
+                "notify",
+                "Notificações",
+                IconName::Bell,
+                "Canais, vigia e as últimas 50 notificações",
+            ),
+            pagina(
+                "remote",
+                "Acesso remoto",
+                IconName::Earth,
+                "Abrir o painel fora da máquina pelo túnel, com a conta do GitHub e a chave de acesso",
+            ),
         ],
     ),
     (
         FERRAMENTAS,
-        &[Pagina {
-            pronta: true,
-            ..pagina(ARGOS, "Argos", IconName::Grafo, "Grafo dos agentes ao vivo")
-        }],
+        &[pagina(
+            ARGOS,
+            "Argos",
+            IconName::Grafo,
+            "Grafo dos agentes ao vivo",
+        )],
     ),
     (
         "Sistema",
         &[
-            Pagina {
-                pronta: true,
-                ..pagina(
-                    "plugins",
-                    "Plugins",
-                    IconName::Puzzle,
-                    "Listar, ligar e desligar plugins",
-                )
-            },
-            Pagina {
-                pronta: true,
-                ..pagina(
-                    "extensoes",
-                    "Extensões",
-                    IconName::Plug,
-                    "Ferramentas externas: instalada, versão, saúde",
-                )
-            },
-            Pagina {
-                pronta: true,
-                ..pagina(
-                    "quality",
-                    "Qualidade",
-                    IconName::ShieldCheck,
-                    "Regras de qualidade: ligue e desligue o que entra nos briefs, na entrega, no inbox e na revisão",
-                )
-            },
-            Pagina {
-                pronta: true,
-                ..pagina(
-                    "config",
-                    "Configurações",
-                    IconName::SlidersHorizontal,
-                    "Memória, builds, subida, plantão, túnel, painel e o que o projeto declara",
-                )
-            },
-            Pagina {
-                pronta: true,
-                ..pagina(
-                    "onboard",
-                    "Onboarding",
-                    IconName::CircleCheck,
-                    "O que falta configurar, recurso por recurso",
-                )
-            },
-            Pagina {
-                pronta: true,
-                ..pagina(
-                    "docs",
-                    "Documentação",
-                    IconName::BookOpen,
-                    "SKILL.md, referências e changelog",
-                )
-            },
+            pagina(
+                "plugins",
+                "Plugins",
+                IconName::Puzzle,
+                "Listar, ligar e desligar plugins",
+            ),
+            pagina(
+                "extensoes",
+                "Extensões",
+                IconName::Plug,
+                "Ferramentas externas: instalada, versão, saúde",
+            ),
+            pagina(
+                "quality",
+                "Qualidade",
+                IconName::ShieldCheck,
+                "Regras de qualidade: ligue e desligue o que entra nos briefs, na entrega, no inbox e na revisão",
+            ),
+            pagina(
+                "config",
+                "Configurações",
+                IconName::SlidersHorizontal,
+                "Memória, builds, subida, plantão, túnel, painel e o que o projeto declara",
+            ),
+            pagina(
+                "onboard",
+                "Onboarding",
+                IconName::CircleCheck,
+                "O que falta configurar, recurso por recurso",
+            ),
+            pagina(
+                "docs",
+                "Documentação",
+                IconName::BookOpen,
+                "SKILL.md, referências e changelog",
+            ),
         ],
     ),
 ];
@@ -417,8 +360,8 @@ pub fn contagem_fila(snapshot: &Value, fila: &Value) -> (usize, usize) {
 }
 
 impl VisaoGeral {
-    /// Porta `Estado` e `Leituras` (`overview.tsx:69-166`) sobre o snapshot e a fila, com a contagem de agentes e
-    /// da fila no lugar de containers e logs, que o painel gpui ainda não lê.
+    /// Porta `Estado` e `Leituras` (`overview.tsx:69-166`) sobre o snapshot e a fila: as quatro leituras do web
+    /// (serviços, memória, infra docker e erros nos logs) mais os agentes e a fila de gates.
     pub fn de(snapshot: &Value, fila: &Value) -> Self {
         let (estado, tom) = estado_geral(snapshot["overall"].as_str().unwrap_or("stopped"));
         let servicos = arr(&snapshot["services"]);
@@ -508,12 +451,45 @@ impl VisaoGeral {
             tom: None,
         };
 
+        // `infraContainers` do web: os containers do projeto menos os de uma execução só
+        let infra: Vec<&Value> = arr(&snapshot["containers"])
+            .iter()
+            .filter(|c| !truthy(&c["oneshot"]))
+            .collect();
+        let no_ar = infra.iter().filter(|c| c["state"] == "running").count();
+        let em_uso: f64 = infra.iter().filter_map(|c| c["mem"].as_f64()).sum();
+        let infra_lido = Leitura {
+            rotulo: "Infra docker",
+            valor: format!("{no_ar} / {}", infra.len()),
+            detalhe: format!("{} em uso", crate::telas::mb(Some(em_uso))),
+            tom: (no_ar < infra.len()).then_some(Tom::Aviso),
+        };
+
+        let soma = |k: &str| -> u64 { servicos.iter().filter_map(|s| s["logs"][k].as_u64()).sum() };
+        let (erros, avisos) = (soma("errors"), soma("warns"));
+        let erros_lido = Leitura {
+            rotulo: "Erros nos logs",
+            valor: erros.to_string(),
+            detalhe: format!(
+                "últimos 15 min · {}",
+                plural(avisos as usize, "aviso", "avisos")
+            ),
+            tom: (erros > 0).then_some(Tom::Ruim),
+        };
+
         Self {
             estado,
             tom,
             fatos,
             pedem: snapshot["herdr"]["blocked"].as_u64().unwrap_or(0),
-            leituras: vec![agentes_lido, servicos_lido, memoria, fila_lido],
+            leituras: vec![
+                agentes_lido,
+                servicos_lido,
+                memoria,
+                fila_lido,
+                infra_lido,
+                erros_lido,
+            ],
         }
     }
 }

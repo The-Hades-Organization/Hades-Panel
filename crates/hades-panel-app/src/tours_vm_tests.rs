@@ -226,3 +226,58 @@ fn tour_geral_passa_por_tres_paginas() {
     let rotas: Vec<_> = g.iter().filter_map(|p| p.rota).collect();
     assert_eq!(rotas, ["overview", "loop", "onboard"]);
 }
+
+/// Passos sem elemento no app nativo: o tour centraliza o popover e mostra o `fallback` do passo.
+/// `config-indice`: as Configurações nativas não têm o índice lateral das seções. `herdr-aviso`: o terminal nativo
+/// não tem a trava `HADES_TERMINAL` do navegador.
+const SEM_ALVO: &[&str] = &["config-indice", "herdr-aviso"];
+
+/// Os textos entre aspas do código (comentário `//` fora), quebrados em palavras: `ancora("a b", ..)` dá `a` e `b`.
+fn palavras_entre_aspas(fonte: &str, out: &mut std::collections::HashSet<String>) {
+    for linha in fonte.lines() {
+        let t = linha.trim_start();
+        if t.starts_with("//") {
+            continue;
+        }
+        for (i, trecho) in linha.split('"').enumerate() {
+            if i % 2 == 1 {
+                out.extend(trecho.split_whitespace().map(str::to_owned));
+            }
+        }
+    }
+}
+
+fn fontes(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+    for e in std::fs::read_dir(dir).unwrap().flatten() {
+        let p = e.path();
+        if p.is_dir() {
+            fontes(&p, out);
+        } else if p.extension().is_some_and(|x| x == "rs") {
+            let nome = p.file_name().unwrap().to_string_lossy().into_owned();
+            // o próprio tour e os testes não contam como âncora
+            if !nome.starts_with("tours") && !nome.ends_with("tests.rs") {
+                out.push(p);
+            }
+        }
+    }
+}
+
+#[test]
+fn todo_passo_tem_ancora_no_codigo() {
+    let raiz = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut arquivos = Vec::new();
+    fontes(&raiz, &mut arquivos);
+    let mut ids = std::collections::HashSet::new();
+    for a in &arquivos {
+        palavras_entre_aspas(&std::fs::read_to_string(a).unwrap(), &mut ids);
+    }
+    let mut faltam = Vec::new();
+    for t in catalogo() {
+        for p in &t.passos {
+            if !SEM_ALVO.contains(&p.id.as_str()) && !ids.contains(&p.id) {
+                faltam.push(format!("{}: {}", t.pagina, p.id));
+            }
+        }
+    }
+    assert!(faltam.is_empty(), "passos sem âncora no app: {faltam:#?}");
+}

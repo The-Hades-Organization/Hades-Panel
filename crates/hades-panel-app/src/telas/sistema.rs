@@ -1,7 +1,8 @@
-//! Telas de lista dos grupos Ambiente, Operação e Sistema (`pages/quality.tsx`, `extensoes.tsx`, `code.tsx`,
-//! `notify.tsx`, `onboard.tsx`, `herdr.tsx`): grupos de linhas sobre o `sistema_vm`, com os interruptores e botões do
-//! web (`acoes_ui`) e a busca; o detalhe, o log ou o pane abre num `Sheet`.
+//! Telas de lista dos grupos Operação e Sistema (`pages/quality.tsx`, `extensoes.tsx`, `notify.tsx`, `onboard.tsx`):
+//! grupos de linhas sobre o `sistema_vm`, com os interruptores e botões do web (`acoes_ui`) e a busca; o detalhe ou o
+//! log abre num `Sheet`. As âncoras do tour de cada página ficam em [`Mapa`].
 
+use gpui::prelude::FluentBuilder;
 use gpui::{
     AnyElement, Context, Entity, IntoElement, ParentElement, Render, SharedString, Styled, Window,
     div, px,
@@ -10,7 +11,7 @@ use gpui_component::input::InputState;
 use hades_core::Env;
 use std::process::Command;
 
-use hades_panel_core::{PanelEnv, ambiente, amostra, config, herdr, logs, qualidade};
+use hades_panel_core::{PanelEnv, ambiente, config, logs, qualidade};
 use hades_ui::components::{
     Button, ButtonKind, ButtonSize, Card, CopyButton, EmptyState, Page, PageHeader, StatusBadge,
     Switch, TextField,
@@ -22,7 +23,8 @@ use serde_json::Value;
 use super::acoes_ui::{self, botao, disparar};
 use super::ambiente_vm;
 use super::sistema_vm::{self, Abrir, Botao, Lista};
-use super::{Arquivo, arquivo_sheet, panel_env, recarga_periodica, tone};
+use super::{Arquivo, arquivo_sheet, panel_env, tone};
+use crate::tours::{self, Ancorar};
 use crate::vm::{Tarefa, plural};
 
 /// Qual das telas de lista.
@@ -30,10 +32,8 @@ use crate::vm::{Tarefa, plural};
 pub enum Leitura {
     Qualidade,
     Extensoes,
-    Code,
     Notify,
     Onboard,
-    Herdr,
 }
 
 /// A partir de quantas linhas a tela ganha a busca.
@@ -44,10 +44,8 @@ impl Leitura {
         Some(match id {
             "quality" => Self::Qualidade,
             "extensoes" => Self::Extensoes,
-            "code" => Self::Code,
             "notify" => Self::Notify,
             "onboard" => Self::Onboard,
-            "herdr" => Self::Herdr,
             _ => return None,
         })
     }
@@ -56,10 +54,8 @@ impl Leitura {
         match self {
             Self::Qualidade => "Qualidade",
             Self::Extensoes => "Extensões",
-            Self::Code => "Branch e PRs",
             Self::Notify => "Notificações",
             Self::Onboard => "Onboarding",
-            Self::Herdr => "Herdr",
         }
     }
 
@@ -69,12 +65,10 @@ impl Leitura {
                 "Regras de qualidade: ligue e desligue o que entra nos briefs, na entrega, no inbox e na revisão"
             }
             Self::Extensoes => "Ferramentas externas: instalada, versão, saúde",
-            Self::Code => "A base do hades/local, as PRs incluídas e os conflitos do rebuild",
             Self::Notify => "Canais, vigia e as últimas 50 notificações",
             Self::Onboard => {
                 "Escolher só marca o recurso: nada roda. O Hades só executa um passo com o seu ok; túnel público, login, sudo e tokens são seus: mostramos só o comando. Comando com ! na frente: rode no Claude Code com o !."
             }
-            Self::Herdr => "Sessões, workspaces e panes do herdr, só leitura",
         }
     }
 
@@ -88,22 +82,12 @@ impl Leitura {
                 "Nenhuma extensão declarada",
                 "A pasta extensions/ da skill não tem manifesto válido.",
             ),
-            Self::Code => (
-                "Sem dados do rebuild",
-                "A branch local ainda não foi montada.",
-            ),
             Self::Notify => ("Sem notificações", "O notify.sh não devolveu estado."),
             Self::Onboard => (
                 "Nada a configurar",
                 "Nenhum recurso declarado pelo onboarding.",
             ),
-            Self::Herdr => ("Nenhum pane", "A sessão do herdr não tem workspaces."),
         }
-    }
-
-    /// O Herdr muda sozinho enquanto a tela está aberta.
-    fn viva(self) -> bool {
-        matches!(self, Self::Herdr)
     }
 
     fn ler(self, e: &PanelEnv) -> Result<Lista, String> {
@@ -115,12 +99,141 @@ impl Leitura {
                     .unwrap_or_default();
                 sistema_vm::extensoes(&ext_list()?, &valores)
             }
-            Self::Code => ambiente_vm::code(&amostra::snapshot(e)["branch"]),
             Self::Notify => ambiente_vm::notify(&ambiente::notify_status(e)?),
             // "Verificar de novo" mede tudo, como o web (sem `--quick`)
             Self::Onboard => ambiente_vm::onboard(&ambiente::onboard_status(e, false)?),
-            Self::Herdr => return ambiente_vm::herdr(&herdr::overview(e, None)),
         })
+    }
+}
+
+/// Onde cada passo do tour da página cai na lista (o `data-tour-step-id` do web). As partes de linha (`linha`, `selo`,
+/// `copiar`…) marcam só a primeira linha que tem a parte, dentro do grupo do coringa `""` de `grupos` (ou em qualquer
+/// grupo, quando não há coringa).
+#[derive(Default)]
+struct Mapa {
+    pagina: &'static str,
+    cabeca: &'static str,
+    resumo: &'static str,
+    busca: &'static str,
+    botoes: &'static str,
+    /// Título do grupo → âncora do card; `""` casa o primeiro grupo que nenhum outro título casou.
+    grupos: &'static [(&'static str, &'static str)],
+    /// Botões do card de um grupo, pelo título do grupo.
+    botoes_grupo: &'static [(&'static str, &'static str)],
+    /// Título da linha → âncora da linha inteira.
+    linhas: &'static [(&'static str, &'static str)],
+    linha: &'static str,
+    interruptor: &'static str,
+    selo: &'static str,
+    abrir: &'static str,
+    copiar: &'static str,
+    botoes_linha: &'static str,
+    /// A nota do pé da página: âncora e texto.
+    rodape: Option<(&'static str, &'static str)>,
+}
+
+impl Leitura {
+    fn mapa(self) -> Mapa {
+        match self {
+            Self::Qualidade => Mapa {
+                pagina: "quality",
+                cabeca: "tour-quality",
+                resumo: "quality-estado",
+                busca: "quality-busca",
+                botoes: "quality-todas",
+                grupos: &[
+                    ("Pacotes", "quality-pacotes"),
+                    ("Conflitos com o projeto", "quality-conflitos"),
+                    ("", "quality-grupo"),
+                ],
+                linha: "quality-regra",
+                rodape: Some((
+                    "quality-comando",
+                    "Escolhas em choices.tsv, na pasta de dados do Hades (só o que difere do padrão). Linha de \
+                     comando: hades quality list | packs | on | off [--pack <id>] | reset.",
+                )),
+                ..Mapa::default()
+            },
+            Self::Extensoes => Mapa {
+                pagina: "extensoes",
+                cabeca: "tour-extensoes",
+                linha: "extensoes-extensao",
+                selo: "extensoes-estado",
+                interruptor: "extensoes-ligar",
+                abrir: "extensoes-problemas extensoes-chaves",
+                copiar: "extensoes-instalar",
+                rodape: Some((
+                    "extensoes-comando",
+                    "Linha de comando: hades ext list | info <nome> | enable <nome> | disable <nome> | doctor.",
+                )),
+                ..Mapa::default()
+            },
+            Self::Notify => Mapa {
+                pagina: "notify",
+                cabeca: "tour-notify",
+                resumo: "notify-estado",
+                grupos: &[
+                    ("Canais", "notify-canais"),
+                    ("Fontes", "notify-checagem"),
+                    ("Últimas notificações", "notify-historico"),
+                ],
+                botoes_grupo: &[("Canais", "notify-configurar")],
+                linhas: &[
+                    ("Notificações", "notify-vigia"),
+                    ("Desktop", "notify-desktop"),
+                    ("ntfy", "notify-celular"),
+                    ("Silêncio", "notify-silencio"),
+                ],
+                ..Mapa::default()
+            },
+            Self::Onboard => Mapa {
+                pagina: "onboard",
+                // a descrição do cabeçalho é o "Escolher só marca" do web
+                cabeca: "tour-onboard onboard-intro",
+                resumo: "onboard-resumo",
+                botoes: "onboard-fazer-tour",
+                // o fio de progresso do web é a contagem "n de m feitos" do card
+                grupos: &[("", "onboard-recurso onboard-fio")],
+                linha: "onboard-passo",
+                copiar: "onboard-comando",
+                botoes_linha: "onboard-acoes",
+                ..Mapa::default()
+            },
+        }
+    }
+}
+
+impl Mapa {
+    /// A âncora do card do grupo `titulo`; `coringa` diz se o `""` ainda está livre.
+    fn grupo(&self, titulo: &str, coringa: bool) -> Option<&'static str> {
+        self.grupos
+            .iter()
+            .find(|(t, _)| *t == titulo)
+            .or_else(|| {
+                coringa
+                    .then(|| self.grupos.iter().find(|(t, _)| t.is_empty()))
+                    .flatten()
+            })
+            .map(|(_, a)| *a)
+    }
+
+    fn tem_coringa(&self) -> bool {
+        self.grupos.iter().any(|(t, _)| t.is_empty())
+    }
+}
+
+/// As partes de linha já marcadas neste quadro.
+#[derive(Default)]
+struct Marcas(Vec<&'static str>);
+
+impl Marcas {
+    /// `id` se ele ainda não foi usado (e não é vazio); marca como usado.
+    fn tomar(&mut self, id: &'static str) -> Option<&'static str> {
+        if id.is_empty() || self.0.contains(&id) {
+            return None;
+        }
+        self.0.push(id);
+        Some(id)
     }
 }
 
@@ -152,8 +265,6 @@ fn abrir_texto(e: &PanelEnv, a: &Abrir) -> Result<Value, String> {
             })
             .map_err(|e| e.message),
         Abrir::Texto(t) => Ok(serde_json::json!({ "file": "", "text": t })),
-        Abrir::Pane { sessao, id } => herdr::pane_read(e, sessao, id)
-            .map(|t| serde_json::json!({ "file": id, "text": format!("```\n{t}\n```") })),
     }
 }
 
@@ -180,9 +291,6 @@ impl SistemaView {
             ocupado: false,
         };
         v.recarregar(cx);
-        if leitura.viva() {
-            recarga_periodica(cx, Self::recarregar);
-        }
         v
     }
 
@@ -274,8 +382,19 @@ impl SistemaView {
             }))
     }
 
-    fn grupo(&self, gi: usize, g: &sistema_vm::Grupo, cx: &mut Context<Self>) -> Card {
+    fn grupo(
+        &self,
+        gi: usize,
+        g: &sistema_vm::Grupo,
+        ancora: Option<&'static str>,
+        marcas: &mut Marcas,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let p = palette(cx);
+        let mapa = self.leitura.mapa();
+        // as partes de linha caem no grupo do coringa (ou em qualquer um, sem coringa)
+        let partes = !mapa.tem_coringa() || ancora.is_some_and(|a| mapa.grupo("", true) == Some(a));
+        let parte = |m: &mut Marcas, id: &'static str| if partes { m.tomar(id) } else { None };
         let linhas: Vec<AnyElement> = g
             .linhas
             .iter()
@@ -286,15 +405,17 @@ impl SistemaView {
                 if let Some(it) = &l.interruptor {
                     let ent = cx.entity();
                     let it2 = it.clone();
-                    topo = topo.child(
-                        Switch::new(("chave", n), it.ligado)
-                            .label(it.para(!it.ligado).rotulo.clone())
-                            .disabled(self.ocupado)
-                            .on_change(move |on, window, cx| {
-                                let b = it2.para(on).clone();
-                                ent.update(cx, |v, cx| v.clicar(b, window, cx));
-                            }),
-                    );
+                    let chave = Switch::new(("chave", n), it.ligado)
+                        .label(it.para(!it.ligado).rotulo.clone())
+                        .disabled(self.ocupado)
+                        .on_change(move |on, window, cx| {
+                            let b = it2.para(on).clone();
+                            ent.update(cx, |v, cx| v.clicar(b, window, cx));
+                        });
+                    topo = match parte(marcas, mapa.interruptor) {
+                        Some(a) => topo.child(tours::ancora(a, chave)),
+                        None => topo.child(chave),
+                    };
                 }
                 topo = topo.child(
                     div()
@@ -304,23 +425,26 @@ impl SistemaView {
                         .child(SharedString::from(l.titulo.clone())),
                 );
                 if let Some((rotulo, tom)) = &l.selo {
-                    topo = topo.child(StatusBadge::new(
-                        SharedString::from(rotulo.clone()),
-                        tone(*tom),
-                    ));
+                    let selo = StatusBadge::new(SharedString::from(rotulo.clone()), tone(*tom));
+                    topo = match parte(marcas, mapa.selo) {
+                        Some(a) => topo.child(tours::ancora(a, selo)),
+                        None => topo.child(selo),
+                    };
                 }
                 if let Some(a) = l.abre.clone() {
                     let ent = cx.entity();
                     let titulo = l.titulo.clone();
-                    topo = topo.child(
-                        Button::new(("abrir", n), "Abrir")
-                            .kind(ButtonKind::Ghost)
-                            .size(ButtonSize::Xs)
-                            .on_click(move |_, _, cx| {
-                                let (a, titulo) = (a.clone(), titulo.clone());
-                                ent.update(cx, |v, cx| v.abrir(a, titulo, cx));
-                            }),
-                    );
+                    let abrir = Button::new(("abrir", n), "Abrir")
+                        .kind(ButtonKind::Ghost)
+                        .size(ButtonSize::Xs)
+                        .on_click(move |_, _, cx| {
+                            let (a, titulo) = (a.clone(), titulo.clone());
+                            ent.update(cx, |v, cx| v.abrir(a, titulo, cx));
+                        });
+                    topo = match parte(marcas, mapa.abrir) {
+                        Some(a) => topo.child(tours::ancora(a, abrir)),
+                        None => topo.child(abrir),
+                    };
                 }
                 let mut linha = div()
                     .flex()
@@ -330,6 +454,14 @@ impl SistemaView {
                     .border_b_1()
                     .border_color(p.border)
                     .child(topo);
+                let por_titulo = mapa
+                    .linhas
+                    .iter()
+                    .find(|(t, _)| *t == l.titulo)
+                    .and_then(|(_, a)| marcas.tomar(a));
+                if let Some(a) = por_titulo.or_else(|| parte(marcas, mapa.linha)) {
+                    linha = linha.ancora_tour(a);
+                }
                 if !l.detalhe.is_empty() {
                     linha = linha.child(
                         div()
@@ -339,6 +471,7 @@ impl SistemaView {
                     );
                 }
                 if let Some(c) = &l.copiar {
+                    let ancora = parte(marcas, mapa.copiar);
                     linha = linha.child(
                         div()
                             .flex()
@@ -360,11 +493,16 @@ impl SistemaView {
                                 CopyButton::new(("copiar", n), SharedString::from(c.clone()))
                                     .label("Copiar")
                                     .icon_only(),
-                            ),
+                            )
+                            .when_some(ancora, |d, a| d.ancora_tour(a)),
                     );
                 }
                 if !l.botoes.is_empty() {
-                    linha = linha.child(self.botoes(&format!("l{n}"), &l.botoes, cx));
+                    let mut botoes = self.botoes(&format!("l{n}"), &l.botoes, cx);
+                    if let Some(a) = parte(marcas, mapa.botoes_linha) {
+                        botoes = botoes.ancora_tour(a);
+                    }
+                    linha = linha.child(botoes);
                 }
                 linha.into_any_element()
             })
@@ -378,9 +516,17 @@ impl SistemaView {
             .title(SharedString::from(g.titulo.clone()))
             .meta(meta);
         if !g.botoes.is_empty() {
-            card = card.action(self.botoes(&format!("g{gi}"), &g.botoes, cx));
+            let mut botoes = self.botoes(&format!("g{gi}"), &g.botoes, cx);
+            if let Some((_, a)) = mapa.botoes_grupo.iter().find(|(t, _)| *t == g.titulo) {
+                botoes = botoes.ancora_tour(*a);
+            }
+            card = card.action(botoes);
         }
-        card.child(div().flex().flex_col().children(linhas))
+        let card = card.child(div().flex().flex_col().children(linhas));
+        match ancora {
+            Some(a) => tours::ancora(a, card).into_any_element(),
+            None => card.into_any_element(),
+        }
     }
 }
 
@@ -388,6 +534,7 @@ impl Render for SistemaView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = palette(cx);
         let l = self.leitura;
+        let mapa = l.mapa();
         let mut header = PageHeader::new(l.titulo()).description(l.descricao());
         let corpo: Vec<AnyElement> = match self.dados.clone() {
             None => vec![EmptyState::new("Lendo…").into_any_element()],
@@ -398,10 +545,15 @@ impl Render for SistemaView {
             ],
             Some(Ok(lista)) => {
                 if !lista.botoes.is_empty() {
-                    header = header.action(self.botoes("pagina", &lista.botoes, cx));
+                    let mut botoes = self.botoes("pagina", &lista.botoes, cx);
+                    if !mapa.botoes.is_empty() {
+                        botoes = botoes.ancora_tour(mapa.botoes);
+                    }
+                    header = header.action(botoes);
                 }
                 let mut out = vec![
                     div()
+                        .when(!mapa.resumo.is_empty(), |d| d.ancora_tour(mapa.resumo))
                         .text_size(px(size::META))
                         .text_color(p.muted_fg)
                         .child(SharedString::from(lista.linha.clone()))
@@ -419,6 +571,7 @@ impl Render for SistemaView {
                     let q = acoes_ui::valor(&self.busca, cx);
                     vista = lista.filtrada(&q);
                     let mut barra = div()
+                        .when(!mapa.busca.is_empty(), |d| d.ancora_tour(mapa.busca))
                         .flex()
                         .items_center()
                         .gap(px(12.0))
@@ -439,8 +592,24 @@ impl Render for SistemaView {
                             .into_any_element(),
                     );
                 }
+                let mut marcas = Marcas::default();
+                let mut coringa = true;
                 for (i, g) in vista.grupos.iter().enumerate() {
-                    out.push(self.grupo(i, g, cx).into_any_element());
+                    let ancora = mapa.grupo(&g.titulo, coringa);
+                    if ancora.is_some() && !mapa.grupos.iter().any(|(t, _)| *t == g.titulo) {
+                        coringa = false;
+                    }
+                    out.push(self.grupo(i, g, ancora, &mut marcas, cx));
+                }
+                if let Some((a, texto)) = mapa.rodape {
+                    out.push(
+                        div()
+                            .ancora_tour(a)
+                            .text_size(px(size::META))
+                            .text_color(p.muted_fg)
+                            .child(texto)
+                            .into_any_element(),
+                    );
                 }
                 out
             }
@@ -465,7 +634,14 @@ impl Render for SistemaView {
             .flex_1()
             .min_w_0()
             .flex()
-            .child(Page::new("sistema").header(header).children(corpo))
+            .child(
+                Page::new("sistema")
+                    .header(tours::ancora(
+                        mapa.cabeca,
+                        header.action(tours::botao(mapa.pagina, cx)),
+                    ))
+                    .children(corpo),
+            )
             .children(sheet)
     }
 }

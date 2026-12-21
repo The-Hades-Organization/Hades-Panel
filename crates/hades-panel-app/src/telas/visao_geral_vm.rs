@@ -693,8 +693,8 @@ pub fn sem_esquema(url: &str) -> String {
         .to_owned()
 }
 
-/// O diálogo "Subir o Hades" (`RunHadesDialog`, `app.tsx:948`): o padrão do túnel vem de `HADES_RUN_TUNNEL`; só o
-/// que o dono mudou vira flag desta execução.
+/// O diálogo "Subir o Hades" (`RunHadesDialog`, `app.tsx:948`): o padrão do túnel vem de `HADES_RUN_TUNNEL` e o de
+/// cada passo do plugin da chave `config` dele; só o que o dono mudou vira flag desta execução.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Subir {
     pub prs: String,
@@ -703,10 +703,23 @@ pub struct Subir {
     pub recompilar: bool,
     /// Dica do túnel (`HADES_TUNNEL_PORT`).
     pub dica_tunel: String,
+    /// Os passos do plugin (`panel.runFlags`), na ordem do manifesto.
+    pub passos: Vec<PassoRun>,
+}
+
+/// Um passo ligável do plugin no diálogo Subir.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PassoRun {
+    pub chave: String,
+    pub rotulo: String,
+    pub dica: String,
+    pub padrao: bool,
+    pub ligado: bool,
 }
 
 impl Subir {
-    pub fn de(snapshot: &Value) -> Self {
+    /// `runFlags` são os passos do plugin; sem chave `config` o padrão é ligado, com ela só `0` desliga.
+    pub fn de(snapshot: &Value, run_flags: &[crate::plugin_vm::RunFlag]) -> Self {
         let cfg = &snapshot["config"];
         let padrao = texto(&cfg["HADES_RUN_TUNNEL"]) == "1";
         let porta = texto(&cfg["HADES_TUNNEL_PORT"]);
@@ -726,6 +739,27 @@ impl Subir {
                 },
                 if padrao { "ligado" } else { "desligado" }
             ),
+            passos: run_flags
+                .iter()
+                .map(|f| {
+                    let padrao = f
+                        .config
+                        .as_ref()
+                        .is_none_or(|k| texto(&cfg[k.as_str()]) != "0");
+                    let estado = if padrao { "ligado" } else { "desligado" };
+                    PassoRun {
+                        chave: f.chave.clone(),
+                        rotulo: f.rotulo.clone(),
+                        dica: if f.dica.is_empty() {
+                            format!("Padrão nas Configurações: {estado}")
+                        } else {
+                            format!("{}. Padrão nas Configurações: {estado}", f.dica)
+                        },
+                        padrao,
+                        ligado: padrao,
+                    }
+                })
+                .collect(),
         }
     }
 
@@ -740,6 +774,10 @@ impl Subir {
                 }
                 .to_owned(),
             );
+        }
+        for p in self.passos.iter().filter(|p| p.ligado != p.padrao) {
+            let prefixo = if p.ligado { "--" } else { "--no-" };
+            f.push(format!("{prefixo}{}", p.chave));
         }
         if self.recompilar {
             f.push("--rebuild".into());

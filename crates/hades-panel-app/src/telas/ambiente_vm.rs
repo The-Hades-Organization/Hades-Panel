@@ -1,5 +1,5 @@
-//! View-model de Branch e PRs, Notificações, Onboarding e Herdr (`pages/code.tsx`, `notify.tsx`, `onboard.tsx`,
-//! `herdr.tsx`): o JSON do core vira os grupos de linhas do `sistema_vm`, com os botões do Onboarding.
+//! View-model de Notificações e Onboarding (`pages/notify.tsx`, `onboard.tsx`): o JSON do core vira os grupos de
+//! linhas do `sistema_vm`, com os botões do Onboarding.
 
 use hades_panel_core::gestao::Onboard;
 use hades_ui::IconName;
@@ -51,81 +51,6 @@ fn grupo(titulo: &str, linhas: Vec<Linha>, grupos: &mut Vec<Grupo>) {
             linhas,
             ..Grupo::default()
         });
-    }
-}
-
-fn curto(sha: &str) -> String {
-    sha.chars().take(8).collect()
-}
-
-/// `branch` da amostra (`code.tsx`): a base, as PRs incluídas, os conflitos e os documentos do rebuild.
-pub fn code(b: &Value) -> Lista {
-    let d = &b["develop"];
-    let novos = d["newCommits"].as_u64().unwrap_or(0);
-    let prs = arr(&b["prs"]);
-    let conflitos = arr(&b["conflicts"]);
-    let mut grupos = Vec::new();
-    let base = s(b, "base");
-    if !base.is_empty() || !d.is_null() {
-        let selo = (novos > 0).then(|| {
-            (
-                plural(novos as usize, "commit novo", "commits novos"),
-                Tom::Aviso,
-            )
-        });
-        grupo(
-            "Base",
-            vec![linha(
-                juntar(&[s(b, "baseName"), curto(&s(d, "sha"))]),
-                juntar(&[s(d, "subject"), s(d, "date")]),
-                selo,
-            )],
-            &mut grupos,
-        );
-    }
-    let linhas = prs
-        .iter()
-        .map(|p| {
-            linha(
-                format!("#{} {}", s(p, "number"), s(p, "title")),
-                juntar(&[s(p, "base"), curto(&s(p, "sha"))]),
-                None,
-            )
-        })
-        .collect();
-    grupo("PRs incluídas", linhas, &mut grupos);
-    let linhas = conflitos
-        .iter()
-        .map(|c| {
-            let titulo = match c {
-                Value::Object(_) => {
-                    juntar(&[s(c, "pr"), s(c, "number"), s(c, "title"), s(c, "file")])
-                }
-                _ => t(c),
-            };
-            linha(titulo, String::new(), Some(("Conflito".into(), Tom::Ruim)))
-        })
-        .collect();
-    grupo("Conflitos", linhas, &mut grupos);
-    let docs = [
-        ("Relatório do rebuild", "doc:rebuild.report"),
-        ("Log de conflitos", "doc:conflicts.log"),
-    ]
-    .into_iter()
-    .map(|(titulo, src)| Linha {
-        abre: Some(Abrir::Log(src.into())),
-        ..linha(titulo.into(), src.into(), None)
-    })
-    .collect();
-    grupo("Documentos", docs, &mut grupos);
-    let mut resumo = vec![plural(prs.len(), "PR incluída", "PRs incluídas")];
-    if !conflitos.is_empty() {
-        resumo.push(plural(conflitos.len(), "conflito", "conflitos"));
-    }
-    Lista {
-        linha: juntar(&resumo),
-        grupos,
-        ..Lista::default()
     }
 }
 
@@ -211,6 +136,14 @@ pub fn notify(v: &Value) -> Lista {
         })
         .collect();
     grupo("Últimas notificações", linhas, &mut grupos);
+    // o "Configurar" do card Canais leva às Configurações filtradas por notificações (`#/config?q=notifica`)
+    if let Some(canais) = grupos.first_mut() {
+        canais.botoes.push(
+            Botao::new("Configurar", Efeito::Ir("config?notifica".into()))
+                .icone(IconName::ArrowRight)
+                .tipo(Tipo::Fantasma),
+        );
+    }
     let estado = if v["enabled"].as_bool().unwrap_or(false) {
         "ligadas"
     } else {
@@ -448,84 +381,6 @@ pub fn onboard(v: &Value) -> Lista {
                 .tipo(Tipo::Fantasma),
         ],
     }
-}
-
-fn agente_estado(estado: &str) -> (&'static str, Tom) {
-    match estado {
-        "working" => ("Trabalhando", Tom::Ocupado),
-        "blocked" => ("Pede você", Tom::Aviso),
-        "idle" | "done" => ("Parado", Tom::Parado),
-        _ => ("Sem agente", Tom::Parado),
-    }
-}
-
-/// `herdr overview` (`herdr.tsx`, lista): as sessões e a árvore da sessão escolhida; cada pane abre a leitura.
-pub fn herdr(v: &Value) -> Result<Lista, String> {
-    if v["available"] == Value::Bool(false) {
-        return Err(s(v, "reason"));
-    }
-    let sessao = s(v, "session");
-    let mut grupos = Vec::new();
-    let sessoes = arr(&v["sessions"]);
-    let linhas = sessoes
-        .iter()
-        .map(|x| {
-            let selo = if x["running"].as_bool().unwrap_or(false) {
-                ("Rodando".into(), Tom::Ok)
-            } else {
-                ("Parada".into(), Tom::Parado)
-            };
-            let detalhe = juntar(&[
-                plural(
-                    x["agents"].as_u64().unwrap_or(0) as usize,
-                    "agente",
-                    "agentes",
-                ),
-                format!("{} trabalhando", x["working"].as_u64().unwrap_or(0)),
-                format!("{} pedem você", x["blocked"].as_u64().unwrap_or(0)),
-            ]);
-            linha(s(x, "name"), detalhe, Some(selo))
-        })
-        .collect();
-    grupo("Sessões", linhas, &mut grupos);
-    for w in arr(&v["tree"]) {
-        let linhas = arr(&w["tabs"])
-            .iter()
-            .flat_map(|tab| arr(&tab["panes"]).iter().map(move |p| (tab, p)))
-            .map(|(tab, p)| {
-                let titulo = [s(p, "name"), s(p, "title"), s(p, "id")]
-                    .into_iter()
-                    .find(|x| !x.is_empty())
-                    .unwrap_or_default();
-                let (r, tom) = agente_estado(&s(p, "status"));
-                Linha {
-                    titulo,
-                    detalhe: juntar(&[s(tab, "label"), s(p, "agent"), s(p, "cwd")]),
-                    selo: Some((r.into(), tom)),
-                    abre: Some(Abrir::Pane {
-                        sessao: sessao.clone(),
-                        id: s(p, "id"),
-                    }),
-                    ..Linha::default()
-                }
-            })
-            .collect();
-        let titulo = [s(w, "label"), s(&w["worktree"], "repo"), s(w, "id")]
-            .into_iter()
-            .find(|x| !x.is_empty())
-            .unwrap_or_default();
-        grupo(&titulo, linhas, &mut grupos);
-    }
-    let mut resumo = vec![plural(sessoes.len(), "sessão", "sessões")];
-    if !sessao.is_empty() {
-        resumo.push(format!("árvore de {sessao}"));
-    }
-    resumo.push(s(v, "reason"));
-    Ok(Lista {
-        linha: juntar(&resumo),
-        grupos,
-        ..Lista::default()
-    })
 }
 
 #[cfg(test)]

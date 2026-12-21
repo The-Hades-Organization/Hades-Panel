@@ -1,8 +1,7 @@
 //! Diálogos de ciclo (`RunHadesDialog` e `UpdateDialog`, `app.tsx:948-1018`), como `Sheet` lateral: "Subir o Hades"
 //! (conjunto de PRs com o seletor, túnel e recompilar) e "Atualizar o Hades" (`--all`). Abrem da Visão geral, da
 //! página Branch e PRs e da paleta Ctrl K; a entidade fica num `Global` e o `PanelView` a desenha acima do corpo.
-//!
-//! Os passos ligáveis do plugin (`runFlags`) não entram: o painel nativo ainda não lê o manifesto do plugin.
+//! Os passos ligáveis do plugin (`panel.runFlags`) entram no Subir depois do túnel, com o padrão da chave de cada um.
 
 use gpui::prelude::FluentBuilder;
 use gpui::{
@@ -101,7 +100,9 @@ pub fn abrir(d: Dialogo, cx: &mut App) {
 impl Dialogos {
     fn abrir(&mut self, d: Dialogo, cx: &mut Context<Self>) {
         self.aberto = Some(match d {
-            Dialogo::Subir => Aberto::Subir(Subir::de(&self.snapshot)),
+            Dialogo::Subir => {
+                Aberto::Subir(Subir::de(&self.snapshot, &crate::plugins::run_flags(cx)))
+            }
             Dialogo::Atualizar => Aberto::Atualizar(false),
         });
         if let Some((s, _)) = &self.seletor {
@@ -259,6 +260,33 @@ impl Dialogos {
                             .child(s.dica_tunel.clone()),
                     ),
             )
+            .children(s.passos.iter().enumerate().map(|(i, passo)| {
+                let e = cx.entity();
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(4.0))
+                    .child(
+                        Switch::new(("subir-passo", i), passo.ligado)
+                            .label(passo.rotulo.clone())
+                            .on_change(move |on, _, cx| {
+                                e.update(cx, |v, cx| {
+                                    if let Some(Aberto::Subir(s)) = v.aberto.as_mut()
+                                        && let Some(p) = s.passos.get_mut(i)
+                                    {
+                                        p.ligado = on;
+                                        cx.notify();
+                                    }
+                                })
+                            }),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(size::META))
+                            .text_color(p.muted_fg)
+                            .child(passo.dica.clone()),
+                    )
+            }))
             .child(
                 div()
                     .flex()

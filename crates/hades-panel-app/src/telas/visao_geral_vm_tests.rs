@@ -165,8 +165,10 @@ fn tunel_e_espera() {
 
 #[test]
 fn subir_so_muda_o_que_o_dono_mudou() {
-    let mut s =
-        Subir::de(&json!({"config": {"HADES_RUN_TUNNEL": "1", "HADES_TUNNEL_PORT": "3000"}}));
+    let mut s = Subir::de(
+        &json!({"config": {"HADES_RUN_TUNNEL": "1", "HADES_TUNNEL_PORT": "3000"}}),
+        &[],
+    );
     assert!(s.tunel);
     assert!(
         s.dica_tunel
@@ -182,4 +184,34 @@ fn subir_so_muda_o_que_o_dono_mudou() {
     assert_eq!(c["prs"], json!("4937 @me 5000"));
     assert_eq!(c["flags"], json!(["--no-tunnel", "--rebuild"]));
     assert_eq!(pedido_atualizar(true).corpo()["all"], json!(true));
+}
+
+#[test]
+fn subir_com_os_passos_do_plugin() {
+    let m = crate::plugin_vm::Manifesto::de(&json!({"panel": {"runFlags": [
+        {"key": "seed", "label": "Popular dados", "hint": "Roda o seed", "config": "HADES_RUN_SEED"},
+        {"key": "mocks"},
+        {"key": "tunnel", "label": "repetido do núcleo"},
+        {"key": "Inválida"},
+    ]}}));
+    assert_eq!(
+        m.run_flags
+            .iter()
+            .map(|f| f.chave.as_str())
+            .collect::<Vec<_>>(),
+        ["seed", "mocks"]
+    );
+    let mut s = Subir::de(&json!({"config": {"HADES_RUN_SEED": "0"}}), &m.run_flags);
+    assert!(!s.passos[0].ligado);
+    assert_eq!(
+        s.passos[0].dica,
+        "Roda o seed. Padrão nas Configurações: desligado"
+    );
+    assert!(s.passos[1].ligado);
+    assert_eq!(s.passos[1].rotulo, "mocks");
+    assert!(s.flags().is_empty());
+    s.passos[0].ligado = true;
+    s.passos[1].ligado = false;
+    s.recompilar = true;
+    assert_eq!(s.flags(), ["--seed", "--no-mocks", "--rebuild"]);
 }
