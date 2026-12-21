@@ -123,3 +123,48 @@ fn join_do_node() {
     assert_eq!(join_js("/a/", ".x"), PathBuf::from("/a/.x"));
     assert_eq!(join_js("/a", "/b/"), PathBuf::from("/a/b"));
 }
+
+#[test]
+fn terminal_tira_ansi_e_recusa_agente_desconhecido() {
+    assert_eq!(sem_ansi("\x1b[1;32mok\x1b[0m\r\nfim"), "ok\nfim");
+    let h = com_locks("orq-terminal");
+    let env = panel(&h);
+    assert_eq!(
+        terminal(&env, "Nome Ruim").unwrap_err().message,
+        "agente inválido"
+    );
+    assert_eq!(
+        terminal(&env, "a9").unwrap_err().message,
+        "agente a9 não registrado"
+    );
+}
+
+#[test]
+fn publicar_sem_plano_aprovado() {
+    let h = com_locks("orq-publicar");
+    let env = panel(&h);
+    let v = publicar_pagina(&env);
+    assert_eq!(v["ok"], json!(false));
+    assert!(
+        v["message"]
+            .as_str()
+            .unwrap()
+            .starts_with("Sem plano aprovado")
+    );
+    // plan.json apontando para um arquivo que não existe também não vale
+    write(
+        &h.join("work/acme__demo/orchestration/plan.json"),
+        r#"{"path": "/nao/existe.md"}"#,
+    );
+    assert_eq!(plano_aprovado(&env), None);
+    let plano = h.join("plano.md");
+    write(&plano, "# Plano\n");
+    write(
+        &h.join("work/acme__demo/orchestration/plan.json"),
+        &format!(r#"{{"path": "{}"}}"#, plano.display()),
+    );
+    assert_eq!(
+        plano_aprovado(&env).as_deref(),
+        Some(plano.to_string_lossy().as_ref())
+    );
+}

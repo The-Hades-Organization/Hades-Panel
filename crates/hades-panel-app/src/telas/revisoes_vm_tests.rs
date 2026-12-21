@@ -105,3 +105,54 @@ fn loop_ativo_com_rodadas() {
         "ok · 2 revisadas · 1 pulada · US$ 1,20"
     );
 }
+
+#[test]
+fn formulario_com_padroes_e_pedido_por_pr() {
+    let f = Formulario::de_padroes(&json!({"model": "sonnet", "effort": "high"}));
+    assert_eq!(f.cmd, "review-pr");
+    assert_eq!(f.como(), "/review-pr · Sonnet · esforço alto");
+    assert_eq!(Formulario::de_padroes(&json!(null)).modelo, "opus");
+    let mut f = f;
+    f.publicar = true;
+    assert_eq!(
+        f.pedido(42).corpo(),
+        json!({"action": "review", "cmd": "review-pr", "model": "sonnet", "effort": "high", "post": true, "pr": "42"})
+    );
+    assert_eq!(f.rotulo(2), "Revisar 2 PRs e publicar");
+    assert_eq!(f.rotulo(0), "Revisar e publicar");
+    let (t, d) = f.confirmacao(&[1, 2], Some("1 entram já, 1 fica na fila"));
+    assert_eq!(t, "Revisar #1 #2?");
+    assert!(d.contains("Agora: 1 entram já, 1 fica na fila."));
+    assert!(d.ends_with("in-line e com resumo."));
+    assert!(f.dica_cmd().starts_with("Uma sessão"));
+}
+
+#[test]
+fn lote_dividido_pelo_teto() {
+    assert_eq!(dividir_lote(5, 0, 0), None);
+    assert_eq!(dividir_lote(5, 3, 1), Some((2, 3)));
+    assert_eq!(dividir_lote(1, 3, 5), Some((0, 1)));
+    assert_eq!(
+        resumo_lote(5, 3, 1).as_deref(),
+        Some("2 entram já, 3 ficam na fila")
+    );
+    assert_eq!(resumo_lote(2, 3, 0), None);
+    assert_eq!(
+        linha_selecao(&[], 3),
+        "Marque as PRs na lista · até 3 em paralelo."
+    );
+    assert_eq!(linha_selecao(&[7, 9], 0), "#7 #9 · 2 selecionadas");
+    assert_eq!(aviso_lote(1, None).0, "1 revisão iniciada");
+    assert_eq!(aviso_lote(3, Some("x")).1, "x. Acompanhe em Em curso.");
+}
+
+#[test]
+fn padrao_e_teto_vem_da_rota() {
+    let r = Revisoes::de(
+        &json!({"items": [{"id": "a", "pr": 3, "state": "rodando", "job": "j1"}], "maxParallel": 4, "defaults": {"model": "opus", "effort": "low"}}),
+        &json!(null),
+    );
+    assert_eq!(r.max_paralelo, 4);
+    assert_eq!(r.padrao.esforco, "low");
+    assert_eq!(r.em_curso[0].job.as_deref(), Some("j1"));
+}

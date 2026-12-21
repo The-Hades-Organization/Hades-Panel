@@ -1,20 +1,29 @@
-//! Rotas `orchestration`, `orchestration/file`, `moirai/plan` e `moirai/unit/<nome>` (`panel/orchestration.ts`,
-//! `panel/moirai.ts`).
+//! Rotas `orchestration`, `orchestration/file`, `orchestration/terminal`, `orchestration/publish`, `moirai/plan` e
+//! `moirai/unit/<nome>` (`panel/orchestration.ts`, `panel/moirai.ts`).
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
+use std::time::Duration;
 
 use hades_core::config::effective_config;
 use hades_core::fsx::read_text;
 use hades_core::journal::{self, Query};
+use hades_core::paths::skill_root;
+use hades_core::proc::{RunOptions, run};
+use hades_core::work::WorkEnv;
+use minos_core::coleta::collect;
+use minos_core::publicar::{Pedido as PedidoMinos, Publicado, TipoRecusa, publish};
+use minos_core::{Escopo, Modelo};
 use moirai_core::budget::{MoiraiDeps, MoiraiError, MoiraiRoutes, Registry};
 use moirai_core::real::default_projects_dir;
 use regex::Regex;
 use serde_json::{Map, Value, json};
 
 use crate::PanelEnv;
-use crate::leitura::{PanelError, config_values, js_string, json_files, locks, read_json, truthy};
+use crate::leitura::{
+    PanelError, config_values, js_string, json_files, locks, read_json, truthy, worktree,
+};
 use crate::vivo::Vivo;
 
 /// `FILES` (`orchestration.ts:17`), na ordem do objeto.
@@ -251,6 +260,127 @@ pub fn file(env: &PanelEnv, name: &str, which: &str) -> Result<Value, PanelError
     let path = join_js(&worktree_of(&a), &reports_dir(&config_values(env))).join(file_name);
     let text = read_text(&path).map_or(Value::Null, Value::String);
     Ok(json!({ "name": name, "file": path.to_string_lossy(), "text": text }))
+}
+
+/// `TERMINAL_LINES` e `TERMINAL_TIMEOUT_MS` (`orchestration.ts:21-22`).
+const TERMINAL_LINES: &str = "160";
+const TERMINAL_TIMEOUT: Duration = Duration::from_secs(8);
+static ANSI: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new("\x1b\\[[0-9;?]*[A-Za-z]|\r").expect("regex"));
+
+/// `agent(name)` (`orchestration.ts`): nome válido e registrado.
+fn agente_registrado(env: &PanelEnv, name: &str) -> Result<Map<String, Value>, PanelError> {
+    let root = orch_root(env)
+        .filter(|_| AGENT_NAME.is_match(name))
+        .ok_or_else(|| PanelError::bad("agente inválido"))?;
+    read_json(&root.join("agents").join(format!("{name}.json")))
+        .ok_or_else(|| PanelError::bad(format!("agente {name} não registrado")))
+}
+
+/// O texto do terminal sem as sequências ANSI e sem `\r`.
+pub fn sem_ansi(raw: &str) -> String {
+    ANSI.replace_all(raw, "").into_owned()
+}
+
+/// `terminal(name)` (`orchestration.ts:131`): as últimas 160 linhas do pane do agente pelo `herdr agent read`. Roda um
+/// processo de até 8 s: chame no executor de fundo.
+pub fn terminal(env: &PanelEnv, name: &str) -> Result<Value, PanelError> {
+    agente_registrado(env, name)?;
+    let r = run(
+        &herdr_bin(env),
+        &[
+            "agent",
+            "read",
+            name,
+            "--source",
+            "recent-unwrapped",
+            "--lines",
+            TERMINAL_LINES,
+        ],
+        &RunOptions {
+            timeout: Some(TERMINAL_TIMEOUT),
+            ..RunOptions::default()
+        },
+    );
+    Ok(json!({ "name": name, "text": sem_ansi(&r.stdout) }))
+}
+
+/// `OFFLINE_DIR` e `OFFLINE_FILE` (`orchestration.ts:26-27`).
+const OFFLINE_DIR: &str = "minos/offline";
+const OFFLINE_FILE: &str = "orquestracao.html";
+
+/// O caminho do plano aprovado (`plan.json` do registro), se o arquivo existe.
+pub fn plano_aprovado(env: &PanelEnv) -> Option<String> {
+    let root = orch_root(env)?;
+    let plan = read_json(&root.join("plan.json"))?
+        .get("path")?
+        .as_str()?
+        .to_owned();
+    Path::new(&plan).exists().then_some(plan)
+}
+
+/// `publishPage()` (`orchestration.ts:138-152`, `POST /api/orchestration/publish`): gera a página offline do plano
+/// aprovado pelo Minos (com a guarda do Cerberus) em `$D/minos/offline/orquestracao.html` e devolve o arquivo e o
+/// comando que a sessão usa para publicar. Grava em disco e roda a guarda: chame no executor de fundo.
+pub fn publicar_pagina(env: &PanelEnv) -> Value {
+    let (Some(root), Some(plan)) = (orch_root(env), plano_aprovado(env)) else {
+        return json!({
+            "ok": false,
+            "message": "Sem plano aprovado: aprove um com hades agent plan-approve <plano.md> e tente de novo.",
+        });
+    };
+    let dir = env.data().join(OFFLINE_DIR);
+    let _ = std::fs::create_dir_all(&dir);
+    let html = dir.join(OFFLINE_FILE);
+    let work = WorkEnv {
+        skill_scope: true,
+        repo_top: PathBuf::new(),
+        main_clone: PathBuf::new(),
+        slug: String::new(),
+        repo_name: String::new(),
+        work: PathBuf::new(),
+        locks: PathBuf::new(),
+        state: PathBuf::new(),
+        orch: root.clone(),
+        skill_orch: root,
+        reports: String::new(),
+    };
+    let cwd = worktree(env);
+    let e = env.env();
+    let coletor = |p: &Path, scope: Escopo, now: i64| collect(p, scope, now, &work, e, &cwd);
+    let pedido = PedidoMinos {
+        model: Modelo::Orquestracao,
+        plan: plan.clone(),
+        scope: Escopo::Pessoal,
+        html_file: Some(html.to_string_lossy().into_owned()),
+        state: env.data().to_path_buf(),
+        team_enabled: false,
+        credentials: read_text(&env.data().join("credenciais.md")),
+        skill_roots: vec![skill_root(e)],
+        cwd: cwd.clone(),
+        now_ms: env
+            .now_ms()
+            .unwrap_or_else(|_| hades_core::journal::now_ms()),
+        collect: &coletor,
+    };
+    match publish(&pedido, e) {
+        Ok(p) => {
+            let file = match p {
+                Publicado::Offline { file } | Publicado::Artifact { file, .. } => file,
+            };
+            json!({
+                "ok": true,
+                "file": file.to_string_lossy(),
+                "command": format!("hades minos publish orquestracao {plan}"),
+            })
+        }
+        Err(r) => json!({
+            "ok": false,
+            "message": "A página não foi gerada.",
+            "reasons": r.reasons,
+            "guard": r.kind == TipoRecusa::Guard,
+        }),
+    }
 }
 
 /// `registries` (`argos-graph.ts:563`): o projeto do `LOCKS` (se não for `_skill`) e sempre o `_skill`.

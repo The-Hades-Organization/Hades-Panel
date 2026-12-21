@@ -42,6 +42,8 @@ pub enum Tela {
     Sistema(Entity<super::sistema::SistemaView>),
     Claude(Entity<super::claude::ClaudeView>),
     Herdr(Entity<super::herdr::HerdrView>),
+    Consumo(Entity<super::consumo_view::ConsumoView>),
+    Code(Entity<super::code::CodeView>),
 }
 
 impl Tela {
@@ -57,6 +59,8 @@ impl Tela {
             "jobs" => Self::Execucoes(cx.new(|cx| super::execucoes::ExecucoesView::new(env, cx))),
             "claude" => Self::Claude(cx.new(|cx| super::claude::ClaudeView::new(env, cx))),
             "herdr" => Self::Herdr(cx.new(|cx| super::herdr::HerdrView::new(env, cx))),
+            "usage" => Self::Consumo(cx.new(|cx| super::consumo_view::ConsumoView::new(env, cx))),
+            "code" => Self::Code(cx.new(|cx| super::code::CodeView::new(env, cx))),
             _ => {
                 let l = super::sistema::Leitura::de(id)?;
                 Self::Sistema(cx.new(|cx| super::sistema::SistemaView::new(env, l, cx)))
@@ -73,6 +77,8 @@ impl Tela {
             Self::Sistema(e) => e.clone().into_any_element(),
             Self::Claude(e) => e.clone().into_any_element(),
             Self::Herdr(e) => e.clone().into_any_element(),
+            Self::Consumo(e) => e.clone().into_any_element(),
+            Self::Code(e) => e.clone().into_any_element(),
         }
     }
 }
