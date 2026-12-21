@@ -1634,10 +1634,9 @@
     {
      "id": "reviews-loop",
      "title": "Loop de revisão",
-     "body": "O estado do loop (rodando, pausado pelo limite de uso ou parado) e as últimas rodadas: quantas PRs revisou e pulou, o custo e os tokens, e o % das janelas de 5 h e semanal antes e depois de cada uma. O loop revisa só as PRs de head novo, de tempos em tempos.",
+     "body": "O estado do loop (rodando, dormindo até a próxima rodada, pausado pelo limite de uso ou parado, com o motivo), as opções com que subiu e as últimas rodadas: quantas PRs revisou e pulou e o custo. O loop revisa só as PRs de head novo, de tempos em tempos. Iniciar o loop abre o formulário com todas as opções do CLI, a prévia do comando e a simulação de uma rodada; Ver o log abre a execução.",
      "command": "/hades review --loop --every 30m",
      "ref": "review.md › Loop de revisão",
-     "fallback": "O card só aparece com um loop rodando ou com rodadas gravadas. Inicie um com hades review --loop; para parar, hades review loop stop.",
      "side": "top"
     },
     {

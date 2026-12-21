@@ -10,7 +10,9 @@ pode estar vazia. As páginas: Visão geral, Branch e PRs, Loop, Orquestração,
 (chat e modo terminal), Herdr (terminais interativos e agentes), Execuções, Logs, Notificações, Acesso remoto,
 Plugins, Extensões, Qualidade, Configurações, Onboarding e Documentação. As ferramentas linkadas no binário (Moirai,
 Thanatos, Caronte, Cerberus e Minos) abrem dentro da janela, cada uma no seu grupo do trilho; o Argos abre como
-processo à parte (`argos-app`).
+processo à parte (`argos-app`). Na página Revisões, o loop de revisão sobe pelo painel com todas as opções do
+`hades review --loop` (validadas com as regras do CLI, com a prévia do comando e a simulação de uma rodada por
+`--dry-run`), roda num job do painel que sobrevive ao app e mostra com que opções subiu, o log e a parada.
 
 Fica só no painel web: o desenho das páginas e diálogos de plugin (scripts React do `panel/ui` do plugin; o app mostra
 os dados das rotas e as ações do plugin e abre a página no web) e o download direto do APK do widget pelo navegador.

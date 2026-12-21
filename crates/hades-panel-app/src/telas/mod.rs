@@ -29,6 +29,7 @@ pub mod plugins_vm;
 pub mod remoto;
 pub mod remoto_vm;
 pub mod revisoes;
+pub mod revisoes_loop_vm;
 pub mod revisoes_vm;
 pub mod seletor_prs;
 pub mod seletor_prs_vm;

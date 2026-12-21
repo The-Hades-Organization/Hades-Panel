@@ -185,26 +185,30 @@ fn status_view(dir: &Path) -> Value {
 }
 
 /// `loopRunning` (`lib/review-loop-store.ts:65`): outro processo segura o `loop.flock`.
-fn loop_running(dir: &Path) -> bool {
+pub(crate) fn loop_running(dir: &Path) -> bool {
     matches!(
         hades_core::lock::try_lock(&dir.join("loop.flock")),
         Ok(None)
     )
 }
 
+/// `<work>/<owner>__<repo>/review-loop` do repositório do worktree; `None` quando o remoto não é do GitHub.
+pub(crate) fn pasta_loop(env: &PanelEnv, vivo: &dyn Vivo) -> Option<PathBuf> {
+    let url = vivo.remote_url(&worktree(env)).unwrap_or_default();
+    let m = GITHUB_REMOTE.captures(&url)?;
+    Some(
+        hades_core::paths::work_root(env.env())
+            .join(format!("{}__{}", &m[1], &m[2]))
+            .join("review-loop"),
+    )
+}
+
 /// `reviewsLoopOverview` (`reviews-loop.ts`): o status do loop do repositório do worktree e as últimas rodadas.
 pub fn reviews_loop(env: &PanelEnv, vivo: &dyn Vivo) -> Value {
     let none = json!({ "active": false, "status": null, "rounds": [] });
-    let url = vivo.remote_url(&worktree(env)).unwrap_or_default();
-    let Some(m) = GITHUB_REMOTE.captures(&url) else {
+    let Some(dir) = pasta_loop(env, vivo).filter(|d| d.exists()) else {
         return none;
     };
-    let dir = hades_core::paths::work_root(env.env())
-        .join(format!("{}__{}", &m[1], &m[2]))
-        .join("review-loop");
-    if !dir.exists() {
-        return none;
-    }
     let status = status_view(&dir);
     let text = read_text(&dir.join("rounds.jsonl")).unwrap_or_default();
     let lines: Vec<&str> = text.split('\n').filter(|l| !l.is_empty()).collect();

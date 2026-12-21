@@ -21,6 +21,7 @@ pub mod orquestracao;
 pub mod qualidade;
 pub mod remoto;
 pub mod revisoes;
+pub mod revisoes_loop;
 pub mod rtk;
 pub mod vivo;
 

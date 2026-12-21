@@ -212,6 +212,30 @@ impl Revisao {
     }
 }
 
+/// O desfecho de uma rodada (`RoundRecord.outcome`) por extenso; o desconhecido volta como veio.
+pub fn desfecho(o: &str) -> String {
+    match o {
+        "revisada" => "revisou",
+        "sem-mudanca" => "sem mudança",
+        "pausada" => "pausada pelo limite de uso",
+        "erro" => "a busca das PRs falhou",
+        "escopo-vazio" => "escopo vazio",
+        outro => return outro.to_owned(),
+    }
+    .to_owned()
+}
+
+/// Por que o loop parou (`StopReason`, `STOP_TEXT` de `lib/review-loop.ts`).
+pub fn motivo_parada(r: &str) -> Option<&'static str> {
+    Some(match r {
+        "rodadas" => "atingiu o limite de rodadas",
+        "ate" => "passou do horário final",
+        "comando" => "parado a pedido",
+        "escopo-vazio" => "nenhuma PR aberta no escopo",
+        _ => return None,
+    })
+}
+
 /// Uma rodada do loop de revisão.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Rodada {
@@ -223,7 +247,7 @@ impl Rodada {
     pub fn de(r: &Value) -> Self {
         let n = |k: &str| numero(r, k).unwrap_or(0.0);
         let mut resumo = vec![
-            texto(r, "outcome"),
+            desfecho(&texto(r, "outcome")),
             plural(n("reviewed") as usize, "revisada", "revisadas"),
             plural(n("skipped") as usize, "pulada", "puladas"),
         ];
@@ -244,10 +268,15 @@ impl Rodada {
 /// O loop de revisão (`reviews_loop`): ausente quando o repositório não tem loop.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Loop {
+    /// rodando, dormindo, pausado ou parado.
     pub estado: String,
     pub tom: Tom,
     pub detalhe: String,
     pub rodadas: Vec<Rodada>,
+    /// Um processo segura o lock do loop agora.
+    pub ativo: bool,
+    /// O comando com que o loop em curso subiu (`/proc` do processo), quando dá para ler.
+    pub iniciado_com: Option<String>,
 }
 
 impl Loop {
@@ -263,28 +292,85 @@ impl Loop {
         }
         let ativo = sim(l, "active");
         let estado = st.map_or_else(|| "parada".to_owned(), |s| texto(s, "state"));
-        let tom = match (ativo, estado.as_str()) {
-            (true, "rodando") => Tom::Ocupado,
-            (true, "pausada") => Tom::Aviso,
-            _ => Tom::Parado,
+        let s = st.cloned().unwrap_or(Value::Null);
+        let rodada = texto(&s, "round");
+        let proxima = s.get("nextAt").and_then(Value::as_str).map(quando);
+        let motivo = s.get("reason").and_then(Value::as_str).unwrap_or("");
+        let (rotulo, tom, mut d): (&str, Tom, Vec<String>) = match (ativo, estado.as_str()) {
+            (true, "pausada") => (
+                "pausado",
+                Tom::Aviso,
+                vec!["pausado pelo limite de uso".into()],
+            ),
+            // vivo e esperando a próxima rodada: sem o giro do "rodando"
+            (true, _) if proxima.is_some() => (
+                "dormindo",
+                Tom::Ok,
+                vec![plural(
+                    rodada.parse().unwrap_or(0),
+                    "rodada feita",
+                    "rodadas feitas",
+                )],
+            ),
+            (true, _) => (
+                "rodando",
+                Tom::Ocupado,
+                vec![format!("rodada {rodada} em curso")],
+            ),
+            (false, "parada") => (
+                "parado",
+                Tom::Parado,
+                st.map(|_| plural(rodada.parse().unwrap_or(0), "rodada", "rodadas"))
+                    .into_iter()
+                    .collect(),
+            ),
+            (false, _) => (
+                "parado",
+                Tom::Parado,
+                vec!["interrompido: o processo saiu sem encerrar".into()],
+            ),
         };
-        let detalhe = st.map_or_else(String::new, |s| {
-            let mut d = vec![format!("rodada {}", texto(s, "round"))];
-            if let Some(n) = s.get("nextAt").and_then(Value::as_str) {
-                d.push(format!("próxima {}", quando(n)));
+        if ativo {
+            if let Some(p) = &proxima {
+                d.push(if estado == "pausada" {
+                    format!("tenta de novo {p}")
+                } else {
+                    format!("próxima {p}")
+                });
             }
-            if let Some(m) = s.get("reason").and_then(Value::as_str) {
-                d.push(m.to_owned());
+            if estado != "pausada" && !motivo.is_empty() {
+                d.push(format!("última: {}", desfecho(motivo)));
             }
-            d.join(" · ")
-        });
+            if let Some(desde) = s
+                .get("since")
+                .and_then(Value::as_str)
+                .filter(|d| !d.is_empty())
+            {
+                d.push(format!("desde {}", quando(desde)));
+            }
+            if let Some(pid) = s.get("pid").and_then(Value::as_u64) {
+                d.push(format!("pid {pid}"));
+            }
+        } else if estado == "parada" {
+            d.extend(motivo_parada(motivo).map(str::to_owned));
+        }
         Some(Self {
-            estado: if ativo { estado } else { "parada".to_owned() },
+            estado: rotulo.to_owned(),
             tom,
-            detalhe,
+            detalhe: d.join(" · "),
             rodadas,
+            ativo,
+            iniciado_com: None,
         })
     }
+}
+
+/// O job do painel que lançou o loop mais recente (`revisoes_loop::detalhes`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct JobLoop {
+    pub id: String,
+    pub rodando: bool,
+    pub falhou: bool,
 }
 
 /// A página inteira.
@@ -298,6 +384,10 @@ pub struct Revisoes {
     pub max_paralelo: usize,
     /// Padrões do formulário (`defaults` de Configurações → Revisão de PR alheia).
     pub padrao: Formulario,
+    /// O job mais novo do painel que lançou o loop.
+    pub job_loop: Option<JobLoop>,
+    /// `HADES_REVIEW_LOOP_EVERY_MIN`, em minutos.
+    pub intervalo_padrao: u64,
 }
 
 impl Revisoes {
@@ -324,7 +414,39 @@ impl Revisoes {
             loop_: Loop::de(loop_),
             max_paralelo: max,
             padrao: Formulario::de_padroes(&reviews["defaults"]),
+            job_loop: None,
+            intervalo_padrao: hades_panel_core::revisoes_loop::EVERY_PADRAO_MIN,
         }
+    }
+
+    /// Junta o que `revisoes_loop::detalhes` leu: com que opções o loop subiu, o job e o intervalo padrão.
+    pub fn com_detalhes(mut self, d: &Value) -> Self {
+        if let Some(l) = self.loop_.as_mut()
+            && l.ativo
+        {
+            l.iniciado_com = d.get("args").and_then(Value::as_array).map(|a| {
+                let mut argv = vec!["hades".to_owned(), "review".into(), "--loop".into()];
+                argv.extend(a.iter().filter_map(Value::as_str).map(str::to_owned));
+                hades_panel_core::jobs::shlex_join(&argv)
+            });
+        }
+        self.job_loop = d.get("job").and_then(Value::as_str).map(|id| {
+            let estado = texto(d, "jobState");
+            JobLoop {
+                id: id.to_owned(),
+                rodando: estado == "rodando",
+                falhou: estado == "falhou",
+            }
+        });
+        if let Some(n) = numero(d, "everyDefault").filter(|n| *n >= 1.0) {
+            self.intervalo_padrao = n as u64;
+        }
+        self
+    }
+
+    /// O loop roda agora (o card oferece parar; o formulário não deixa subir outro).
+    pub fn loop_ativo(&self) -> bool {
+        self.loop_.as_ref().is_some_and(|l| l.ativo)
     }
 }
 

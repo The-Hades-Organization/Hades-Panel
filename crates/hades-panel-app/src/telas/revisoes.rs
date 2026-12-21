@@ -1,6 +1,7 @@
 //! Tela Revisões (`kit/panel/ui/pages/reviews.tsx`): as PRs (seletor com Marcar todas e Limpar) e o formulário
 //! "Como revisar" no topo, lançando uma ação `review` por PR depois de uma confirmação só; em curso (com "Ver a
-//! execução"), loop de revisão (com "Parar o loop") e histórico. O relatório abre num `Sheet`.
+//! execução"), loop de revisão (iniciar com todas as opções do CLI, ver o log e parar; em `revisoes_loop.rs`) e
+//! histórico. O relatório e o formulário do loop abrem num `Sheet`.
 
 use gpui::{
     AnyElement, Context, Entity, IntoElement, ParentElement, Render, SharedString, Styled,
@@ -8,8 +9,8 @@ use gpui::{
 };
 use hades_core::Env;
 use hades_panel_core::leitura::worktree;
-use hades_panel_core::revisoes;
 use hades_panel_core::vivo::Sistema;
+use hades_panel_core::{revisoes, revisoes_loop};
 use hades_ui::components::{
     Button, ButtonKind, ButtonSize, Card, EmptyState, Fio, Page, PageHeader, Segmented,
     StatusBadge, Switch,
@@ -20,7 +21,7 @@ use hades_ui::{Palette, palette};
 
 use super::fundo::{self, em_fundo};
 use super::revisoes_vm::{
-    COMANDOS, ESFORCOS, Formulario, Loop, MODELOS, Resultado, Revisao, Revisoes, aviso_lote,
+    COMANDOS, ESFORCOS, Formulario, MODELOS, Resultado, Revisao, Revisoes, aviso_lote,
     linha_selecao, resumo_lote,
 };
 use super::seletor_prs::{self, SeletorPrs};
@@ -30,6 +31,9 @@ use crate::casca_vm::Aviso;
 use crate::confirmacao::Confirmacao;
 use crate::tours::{self, Ancorar, ancora};
 use crate::vm::{Tarefa, Tom, plural};
+
+#[path = "revisoes_loop.rs"]
+mod form_loop;
 
 const DESCRICAO: &str = "Revisões sobre PRs escolhidas; histórico das últimas 20";
 
@@ -43,6 +47,8 @@ pub struct RevisoesView {
     /// O formulário; `None` até a primeira leitura trazer os padrões.
     form: Option<Formulario>,
     lancando: bool,
+    /// O formulário "Iniciar o loop de revisão", aberto.
+    form_loop: Option<form_loop::Aberto>,
 }
 
 impl RevisoesView {
@@ -57,13 +63,27 @@ impl RevisoesView {
             _sub,
             form: None,
             lancando: false,
+            form_loop: None,
         };
         v.recarregar(cx);
         recarga_periodica(cx, Self::recarregar);
         let alvo = cx.entity().downgrade();
+        let alvo2 = alvo.clone();
         casca::registrar_comandos(
             "reviews",
             vec![
+                ComandoPagina::new(
+                    "iniciar-loop",
+                    "Revisões",
+                    "Iniciar o loop de revisão",
+                    IconName::Repeat,
+                    move |_, cx| {
+                        if let Some(a) = alvo2.upgrade() {
+                            a.update(cx, |v, cx| v.abrir_loop(cx));
+                        }
+                    },
+                )
+                .descricao("hades review --loop, com todas as opções"),
                 ComandoPagina::new(
                     "parar-loop",
                     "Revisões",
@@ -199,6 +219,7 @@ impl RevisoesView {
                             &revisoes::reviews(&e, &Sistema),
                             &revisoes::reviews_loop(&e, &Sistema),
                         )
+                        .com_detalhes(&revisoes_loop::detalhes(&e, &Sistema))
                     })
                 })
                 .await;
@@ -408,31 +429,6 @@ fn em_curso(p: &Palette, lista: &[Revisao]) -> Card {
         .child(div().flex().flex_col().children(linhas))
 }
 
-fn loop_card(p: &Palette, l: &Loop, parar: Option<AnyElement>) -> Card {
-    let rodadas = l.rodadas.iter().map(|r| {
-        div()
-            .flex()
-            .flex_col()
-            .gap(px(2.0))
-            .py(px(6.0))
-            .child(SharedString::from(r.titulo.clone()))
-            .child(meta(p, r.resumo.clone(), None))
-    });
-    let mut c = Card::new()
-        .title("Loop de revisão")
-        .status(StatusBadge::new(
-            SharedString::from(l.estado.clone()),
-            tone(l.tom),
-        ));
-    if !l.detalhe.is_empty() {
-        c = c.description(l.detalhe.clone());
-    }
-    if let Some(b) = parar {
-        c = c.action(b);
-    }
-    c.child(div().flex().flex_col().children(rodadas))
-}
-
 /// Rótulo e grupo de um `Segmented`: o índice do valor atual.
 fn indice<T>(itens: &[T], atual: &str, valor: impl Fn(&T) -> &str) -> usize {
     itens.iter().position(|i| valor(i) == atual).unwrap_or(0)
@@ -589,7 +585,7 @@ impl RevisoesView {
 }
 
 impl Render for RevisoesView {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = palette(cx);
         let header = ancora(
             "tour-reviews",
@@ -645,18 +641,8 @@ impl Render for RevisoesView {
                 if !r.em_curso.is_empty() {
                     out.push(ancora("reviews-curso", em_curso(&p, &r.em_curso)).into_any_element());
                 }
-                if let Some(l) = &r.loop_ {
-                    let parar = (l.tom != Tom::Parado).then(|| {
-                        let ent = cx.entity();
-                        Button::new("rev-parar-loop", "Parar o loop")
-                            .kind(ButtonKind::GhostDestructive)
-                            .size(ButtonSize::Xs)
-                            .icon(IconName::CircleStop)
-                            .on_click(move |_, _, cx| ent.update(cx, |v, cx| v.parar_loop(cx)))
-                            .into_any_element()
-                    });
-                    out.push(ancora("reviews-loop", loop_card(&p, l, parar)).into_any_element());
-                }
+                let card = self.card_loop(&p, r.loop_.as_ref(), r.job_loop.as_ref(), cx);
+                out.push(ancora("reviews-loop", card).into_any_element());
                 if r.historico.is_empty() {
                     out.push(
                         EmptyState::new("Nenhuma revisão ainda")
@@ -706,6 +692,7 @@ impl Render for RevisoesView {
                 cx,
             )
         });
+        let sheet_loop = self.sheet_loop(window, cx);
         div()
             .relative()
             .flex_1()
@@ -713,5 +700,6 @@ impl Render for RevisoesView {
             .flex()
             .child(Page::new("revisoes").header(header).children(corpo))
             .children(sheet)
+            .children(sheet_loop)
     }
 }

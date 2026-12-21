@@ -96,9 +96,9 @@ fn loop_ativo_com_rodadas() {
         "rounds": [{"round": 3, "startedAt": "2026-11-23T10:00:00Z", "outcome": "ok", "reviewed": 2, "skipped": 1, "costUsd": 1.2}],
     }))
     .expect("loop");
-    assert_eq!(l.estado, "rodando");
-    assert_eq!(l.tom, Tom::Ocupado);
-    assert_eq!(l.detalhe, "rodada 4 · próxima 23/11 11:00Z");
+    assert_eq!(l.estado, "dormindo");
+    assert_eq!(l.tom, Tom::Ok);
+    assert_eq!(l.detalhe, "4 rodadas feitas · próxima 23/11 11:00Z");
     assert_eq!(l.rodadas[0].titulo, "Rodada 3 · 23/11 10:00Z");
     assert_eq!(
         l.rodadas[0].resumo,
@@ -155,4 +155,76 @@ fn padrao_e_teto_vem_da_rota() {
     assert_eq!(r.max_paralelo, 4);
     assert_eq!(r.padrao.esforco, "low");
     assert_eq!(r.em_curso[0].job.as_deref(), Some("j1"));
+}
+
+#[test]
+fn estados_do_loop_com_motivo() {
+    let l = |active: bool, status: serde_json::Value| {
+        Loop::de(&json!({"active": active, "status": status, "rounds": []})).expect("loop")
+    };
+    let r = l(
+        true,
+        json!({"state": "rodando", "round": 2, "nextAt": null, "since": "2026-11-23T09:00:00Z", "pid": 41}),
+    );
+    assert_eq!(
+        (r.estado.as_str(), r.detalhe.as_str()),
+        ("rodando", "rodada 2 em curso · desde 23/11 09:00Z · pid 41")
+    );
+    let r = l(
+        true,
+        json!({"state": "rodando", "round": 1, "nextAt": "2026-11-23T11:00:00Z", "reason": "revisada"}),
+    );
+    assert_eq!(
+        r.detalhe,
+        "1 rodada feita · próxima 23/11 11:00Z · última: revisou"
+    );
+    let r = l(
+        true,
+        json!({"state": "pausada", "round": 1, "nextAt": "2026-11-23T11:00:00Z", "reason": "pausada"}),
+    );
+    assert_eq!((r.estado.as_str(), r.tom), ("pausado", Tom::Aviso));
+    assert_eq!(
+        r.detalhe,
+        "pausado pelo limite de uso · tenta de novo 23/11 11:00Z"
+    );
+    let r = l(
+        false,
+        json!({"state": "parada", "round": 3, "reason": "ate"}),
+    );
+    assert_eq!((r.estado.as_str(), r.tom), ("parado", Tom::Parado));
+    assert_eq!(r.detalhe, "3 rodadas · passou do horário final");
+    let r = l(false, json!({"state": "rodando", "round": 3}));
+    assert_eq!(r.detalhe, "interrompido: o processo saiu sem encerrar");
+    assert!(!r.ativo);
+    assert_eq!(desfecho("sem-mudanca"), "sem mudança");
+    assert_eq!(motivo_parada("comando"), Some("parado a pedido"));
+}
+
+#[test]
+fn detalhes_do_loop_na_pagina() {
+    let ativo = json!({"active": true, "status": {"state": "rodando", "round": 1}, "rounds": []});
+    let r = Revisoes::de(&json!({}), &ativo).com_detalhes(&json!({
+        "args": ["--every", "30m", "--note", "a b"],
+        "job": "j1",
+        "jobState": "rodando",
+        "everyDefault": 45,
+    }));
+    assert!(r.loop_ativo());
+    assert_eq!(
+        r.loop_.as_ref().unwrap().iniciado_com.as_deref(),
+        Some("hades review --loop --every 30m --note 'a b'")
+    );
+    assert_eq!(
+        r.job_loop,
+        Some(JobLoop {
+            id: "j1".into(),
+            rodando: true,
+            falhou: false
+        })
+    );
+    assert_eq!(r.intervalo_padrao, 45);
+    let r = Revisoes::de(&json!({}), &json!(null))
+        .com_detalhes(&json!({"job": null, "everyDefault": 30}));
+    assert!(!r.loop_ativo());
+    assert_eq!(r.job_loop, None);
 }
