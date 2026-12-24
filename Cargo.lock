@@ -786,7 +786,7 @@ dependencies = [
 [[package]]
 name = "caronte-app"
 version = "0.2.0"
-source = "git+https://github.com/The-Hades-Organization/Caronte?tag=v0.2.0#fe971bd7b867c4dc7a2839b5498e14dcec13f738"
+source = "git+https://github.com/The-Hades-Organization/Caronte?tag=v0.2.0#1b322bf5e6ef21df499b42a7fdf9f736a1ed0e96"
 dependencies = [
  "caronte-core",
  "gpui-component",
@@ -800,7 +800,7 @@ dependencies = [
 [[package]]
 name = "caronte-core"
 version = "0.2.0"
-source = "git+https://github.com/The-Hades-Organization/Caronte?tag=v0.2.0#fe971bd7b867c4dc7a2839b5498e14dcec13f738"
+source = "git+https://github.com/The-Hades-Organization/Caronte?tag=v0.2.0#1b322bf5e6ef21df499b42a7fdf9f736a1ed0e96"
 dependencies = [
  "aes-gcm",
  "base64 0.22.1",
@@ -858,7 +858,7 @@ dependencies = [
 [[package]]
 name = "cerberus-app"
 version = "0.3.0"
-source = "git+https://github.com/The-Hades-Organization/Cerberus?tag=v0.3.0#33d337da11d3abf002236158a2e11f3a69d4e40c"
+source = "git+https://github.com/The-Hades-Organization/Cerberus?tag=v0.3.0#e630b556501c3607d296452311cb0e83ce00d186"
 dependencies = [
  "cerberus-core 0.3.0",
  "gpui-component",
@@ -887,7 +887,7 @@ dependencies = [
 [[package]]
 name = "cerberus-core"
 version = "0.3.0"
-source = "git+https://github.com/The-Hades-Organization/Cerberus?tag=v0.3.0#33d337da11d3abf002236158a2e11f3a69d4e40c"
+source = "git+https://github.com/The-Hades-Organization/Cerberus?tag=v0.3.0#e630b556501c3607d296452311cb0e83ce00d186"
 dependencies = [
  "fancy-regex",
  "hades-core",
@@ -3947,7 +3947,7 @@ dependencies = [
 [[package]]
 name = "minos-app"
 version = "0.2.2"
-source = "git+https://github.com/The-Hades-Organization/Minos?tag=v0.2.2#19a4f32045197aea3c13e3e87251d85fba3356ca"
+source = "git+https://github.com/The-Hades-Organization/Minos?tag=v0.2.2#395ac8673fa27981679710dad4d7d50a7c52f469"
 dependencies = [
  "gpui-component",
  "gpui-pre",
@@ -3961,7 +3961,7 @@ dependencies = [
 [[package]]
 name = "minos-core"
 version = "0.2.2"
-source = "git+https://github.com/The-Hades-Organization/Minos?tag=v0.2.2#19a4f32045197aea3c13e3e87251d85fba3356ca"
+source = "git+https://github.com/The-Hades-Organization/Minos?tag=v0.2.2#395ac8673fa27981679710dad4d7d50a7c52f469"
 dependencies = [
  "cerberus-core 0.2.0",
  "hades-core",
@@ -3986,7 +3986,7 @@ dependencies = [
 [[package]]
 name = "moirai-app"
 version = "0.2.0"
-source = "git+https://github.com/The-Hades-Organization/Moirai?tag=v0.2.0#6f1187d753dcb16234ca5926fc974b5cc7839a2c"
+source = "git+https://github.com/The-Hades-Organization/Moirai?tag=v0.2.0#b8e8f0f38bcfc139136c45772d563ca3b434f75d"
 dependencies = [
  "gpui-component",
  "gpui-pre",
@@ -4001,7 +4001,7 @@ dependencies = [
 [[package]]
 name = "moirai-core"
 version = "0.2.0"
-source = "git+https://github.com/The-Hades-Organization/Moirai?tag=v0.2.0#6f1187d753dcb16234ca5926fc974b5cc7839a2c"
+source = "git+https://github.com/The-Hades-Organization/Moirai?tag=v0.2.0#b8e8f0f38bcfc139136c45772d563ca3b434f75d"
 dependencies = [
  "fancy-regex",
  "hades-core",
@@ -6640,7 +6640,7 @@ dependencies = [
 [[package]]
 name = "thanatos-app"
 version = "0.2.0"
-source = "git+https://github.com/The-Hades-Organization/Thanatos?tag=v0.2.0#524005fa715c13f76bb93fb5ba2cd8ed18ce2087"
+source = "git+https://github.com/The-Hades-Organization/Thanatos?tag=v0.2.0#720cfd3eda984998cb3462335d4b2029e7f73b5f"
 dependencies = [
  "chrono",
  "gpui-component",
@@ -6655,7 +6655,7 @@ dependencies = [
 [[package]]
 name = "thanatos-core"
 version = "0.2.0"
-source = "git+https://github.com/The-Hades-Organization/Thanatos?tag=v0.2.0#524005fa715c13f76bb93fb5ba2cd8ed18ce2087"
+source = "git+https://github.com/The-Hades-Organization/Thanatos?tag=v0.2.0#720cfd3eda984998cb3462335d4b2029e7f73b5f"
 dependencies = [
  "hades-core",
  "indexmap",
