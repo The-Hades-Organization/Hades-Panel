@@ -1,72 +1,77 @@
 # Hades-Panel
 
-O painel do Hades como app nativo em Rust, com [gpui](https://www.gpui.rs) e o Hades-UI. Lê os mesmos arquivos que o
-painel web e não depende dele estar no ar.
+**English** · [Português (Brasil)](README.pt-BR.md)
 
-**Estado:** todas as páginas e ações do painel web são nativas, menos o Argos. O app tem a casca com o trilho em
-grupos, a barra de estado, a paleta Ctrl K (páginas, ações, Subir e Atualizar o Hades, tour da página e comandos do
-plugin), as folhas de execução com log ao vivo e o tour guiado de cada página, com dados de exemplo onde a página
-pode estar vazia. As páginas: Visão geral, Branch e PRs, Loop, Orquestração, Revisões, Fila de gates, Consumo, Claude
-(chat e modo terminal), Herdr (terminais interativos e agentes), Execuções, Logs, Notificações, Acesso remoto,
-Plugins, Extensões, Qualidade, Configurações, Onboarding e Documentação. As ferramentas linkadas no binário (Moirai,
-Thanatos, Caronte, Cerberus e Minos) abrem dentro da janela, cada uma no seu grupo do trilho; o Argos abre como
-processo à parte (`argos-app`). Na página Revisões, o loop de revisão sobe pelo painel com todas as opções do
-`hades review --loop` (validadas com as regras do CLI, com a prévia do comando e a simulação de uma rodada por
-`--dry-run`), roda num job do painel que sobrevive ao app e mostra com que opções subiu, o log e a parada.
+The Hades panel as a native Rust app, built with [gpui](https://www.gpui.rs) and Hades-UI. It reads the same files as
+the web panel and does not need the web panel to be running.
 
-Fica só no painel web: o desenho das páginas e diálogos de plugin (scripts React do `panel/ui` do plugin; o app mostra
-os dados das rotas e as ações do plugin e abre a página no web) e o download direto do APK do widget pelo navegador.
+**Status:** every page and action of the web panel is native, except Argos. The app has the shell with a grouped rail,
+the status bar, the Ctrl K palette (pages, actions, "Subir o Hades" (start Hades) and "Atualizar o Hades" (update
+Hades), the page tour and plugin commands), the run sheets with a live log, and a guided tour of each page, with sample
+data where the page may be empty. The pages are: Visão geral (overview), Branch e PRs (branch and PRs), Loop,
+Orquestração (orchestration), Revisões (reviews), Fila de gates (gate queue), Consumo (usage), Claude (chat and
+terminal mode), Herdr (interactive terminals and agents), Execuções (runs), Logs, Notificações (notifications), Acesso
+remoto (remote access), Plugins, Extensões (extensions), Qualidade (quality), Configurações (settings), Onboarding and
+Documentação (documentation). The tools linked into the binary (Moirai, Thanatos, Caronte, Cerberus and Minos) open
+inside the window, each in its own rail group. Argos opens as a separate process (`argos-app`). On the Revisões page,
+the review loop starts from the panel with all the options of `hades review --loop` (validated with the CLI rules, with
+a preview of the command and a simulation of one round through `--dry-run`). It runs in a panel job that outlives the
+app, and the page shows the options it started with, the log and the stop control.
+
+Two things stay in the web panel only: the rendering of plugin pages and dialogs (React scripts from the plugin's
+`panel/ui`; the app shows the route data and the plugin actions, and opens the page on the web) and the direct download
+of the widget APK through the browser.
 
 ## Crates
 
-| Crate | O que faz |
+| Crate | What it does |
 |---|---|
-| `hades-panel-core` | Leitores do núcleo do painel sobre o `hades-core`, sem gpui. `PanelEnv` diz de onde ler: `HADES_DATA`, `HADES_WORK_ROOT`, `HADES_PROC_ROOT` e `HADES_NOW`. |
-| `hades-panel-cli` | Binário `hades-panel`. `hades-panel dump <rota>` imprime o JSON de uma rota, como o `hades panel dump` da skill. |
-| `hades-panel-app` | A janela gpui. |
+| `hades-panel-core` | Readers for the panel core on top of `hades-core`, without gpui. `PanelEnv` says where to read from: `HADES_DATA`, `HADES_WORK_ROOT`, `HADES_PROC_ROOT` and `HADES_NOW`. |
+| `hades-panel-cli` | The `hades-panel` binary. `hades-panel dump <route>` prints the JSON of a route, like the skill's `hades panel dump`. |
+| `hades-panel-app` | The gpui window. |
 
-Dependências além do `hades-core`, do Hades-UI e do gpui: no core, `minos-core` (página do plano na Orquestração),
-`moirai-core` (cartões do Consumo), `qrcode` (QR do tópico do ntfy), `sha2` e `getrandom` (chave de acesso e token do
-widget); no app, `portable-pty` e `vt100` (os terminais do Herdr e o modo terminal do Claude) e as ferramentas linkadas
-(`moirai-app`, `thanatos-app`, `caronte-app`, `cerberus-app`, `minos-app`, cada uma atrás de uma feature).
+Dependencies besides `hades-core`, Hades-UI and gpui: in the core, `minos-core` (the plan page in Orquestração),
+`moirai-core` (the Consumo cards), `qrcode` (the QR code of the ntfy topic), `sha2` and `getrandom` (the access key and
+the widget token). In the app, `portable-pty` and `vt100` (the Herdr terminals and Claude's terminal mode) and the
+linked tools (`moirai-app`, `thanatos-app`, `caronte-app`, `cerberus-app`, `minos-app`, each behind a feature).
 
-## Como rodar
+## How to run
 
 ```bash
 cargo test --workspace --exclude hades-panel-app
-HADES_DATA=/caminho/dos/dados cargo run -p hades-panel-cli -- dump config
-cargo run -p hades-panel-app            # --dark para o tema escuro
+HADES_DATA=/path/to/data cargo run -p hades-panel-cli -- dump config
+cargo run -p hades-panel-app            # --dark for the dark theme
 ```
 
-O app aceita flags de abertura: `--tela <página>` (o id da página, como `queue` ou `usage`; `herdr?state=blocked`
-abre o Herdr filtrado), `--ferramenta <ferramenta>:<tela>` (por exemplo `cerberus:vereditos`), `--detalhe` (abre o
-primeiro gate da Fila), `--paleta` e `--tour [passo]` (abre o tour da página, no passo dado, contado do 0).
+The app accepts flags at launch: `--tela <page>` (the page id, such as `queue` or `usage`; `herdr?state=blocked` opens
+Herdr filtered), `--ferramenta <tool>:<screen>` (for example `cerberus:vereditos`), `--detalhe` (opens the first gate in
+the queue), `--paleta` and `--tour [step]` (opens the page tour at the given step, counted from 0).
 
-O app lê as mesmas variáveis do painel web, entre elas `HADES_CHAT` (liga a página Claude), `HADES_CONFIRM_HOLD` e
-`HADES_CONFIRM_TYPED` (travas da confirmação) e `HADES_HERDR_BIN`. O progresso dos tours fica em
-`$XDG_STATE_HOME/hades-panel/hades-tour-pages.json`.
+The app reads the same variables as the web panel, among them `HADES_CHAT` (turns on the Claude page),
+`HADES_CONFIRM_HOLD` and `HADES_CONFIRM_TYPED` (confirmation safeguards) and `HADES_HERDR_BIN`. Tour progress is stored
+in `$XDG_STATE_HOME/hades-panel/hades-tour-pages.json`.
 
-No Linux, o app precisa das bibliotecas de `scripts/linux-deps.sh`.
+On Linux, the app needs the libraries in `scripts/linux-deps.sh`.
 
-## Paridade
+## Parity
 
-`parity/cases.toml` é a matriz que compara `hades-panel dump` com o `hades panel dump` da skill sobre as mesmas
-fixtures. O job `parity` do CI roda a matriz contra o sha do Hades-Skill fixado no workflow.
+`parity/cases.toml` is the matrix that compares `hades-panel dump` with the skill's `hades panel dump` over the same
+fixtures. The CI `parity` job runs the matrix against the Hades-Skill sha pinned in the workflow.
 
-## Capturas
+## Screenshots
 
-O `hades-panel-app` nos temas claro e escuro. Os dados são fictícios, montados num HOME de exemplo.
+`hades-panel-app` in the light and dark themes. The data is fictional, set up in a sample HOME.
 
-| Tela | Claro | Escuro |
+| Screen | Light | Dark |
 | --- | --- | --- |
-| Visão geral | ![Visão geral, tema claro](docs/identidade/painel-visao-geral-claro.png) | ![Visão geral, tema escuro](docs/identidade/painel-visao-geral-escuro.png) |
-| Fila de gates, com um gate rodando e o detalhe aberto no painel lateral | ![Fila de gates, tema claro](docs/identidade/painel-fila-claro.png) | ![Fila de gates, tema escuro](docs/identidade/painel-fila-escuro.png) |
-| Orquestração, com agentes, uma pergunta aberta e uma consolidação | ![Orquestração, tema claro](docs/identidade/painel-orquestracao-claro.png) | ![Orquestração, tema escuro](docs/identidade/painel-orquestracao-escuro.png) |
-| Consumo | ![Consumo, tema claro](docs/identidade/painel-consumo-claro.png) | ![Consumo, tema escuro](docs/identidade/painel-consumo-escuro.png) |
-| Configurações | ![Configurações, tema claro](docs/identidade/painel-configuracoes-claro.png) | ![Configurações, tema escuro](docs/identidade/painel-configuracoes-escuro.png) |
-| Vereditos do Cerberus, ferramenta aberta dentro da janela | ![Vereditos do Cerberus, tema claro](docs/identidade/painel-cerberus-vereditos-claro.png) | ![Vereditos do Cerberus, tema escuro](docs/identidade/painel-cerberus-vereditos-escuro.png) |
-| Paleta Ctrl K aberta | ![Paleta Ctrl K, tema claro](docs/identidade/painel-paleta-claro.png) | ![Paleta Ctrl K, tema escuro](docs/identidade/painel-paleta-escuro.png) |
+| Visão geral (overview) | ![Visão geral, light theme](docs/identidade/painel-visao-geral-claro.png) | ![Visão geral, dark theme](docs/identidade/painel-visao-geral-escuro.png) |
+| Fila de gates (gate queue), with a gate running and its detail open in the side panel | ![Fila de gates, light theme](docs/identidade/painel-fila-claro.png) | ![Fila de gates, dark theme](docs/identidade/painel-fila-escuro.png) |
+| Orquestração (orchestration), with agents, an open question and a consolidation | ![Orquestração, light theme](docs/identidade/painel-orquestracao-claro.png) | ![Orquestração, dark theme](docs/identidade/painel-orquestracao-escuro.png) |
+| Consumo (usage) | ![Consumo, light theme](docs/identidade/painel-consumo-claro.png) | ![Consumo, dark theme](docs/identidade/painel-consumo-escuro.png) |
+| Configurações (settings) | ![Configurações, light theme](docs/identidade/painel-configuracoes-claro.png) | ![Configurações, dark theme](docs/identidade/painel-configuracoes-escuro.png) |
+| Cerberus Vereditos (verdicts), a tool open inside the window | ![Cerberus Vereditos, light theme](docs/identidade/painel-cerberus-vereditos-claro.png) | ![Cerberus Vereditos, dark theme](docs/identidade/painel-cerberus-vereditos-escuro.png) |
+| Ctrl K palette open | ![Ctrl K palette, light theme](docs/identidade/painel-paleta-claro.png) | ![Ctrl K palette, dark theme](docs/identidade/painel-paleta-escuro.png) |
 
-## Licença
+## License
 
 MIT.
