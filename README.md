@@ -5,15 +5,17 @@
 The Hades panel as a native Rust app, built with [gpui](https://www.gpui.rs) and Hades-UI. It reads the same files as
 the web panel and does not need the web panel to be running.
 
-**Status:** every page and action of the web panel is native, except Argos. The app has the shell with a grouped rail,
+**Status:** every page and action of the web panel is native. The app has the shell with a grouped rail,
 the status bar, the Ctrl K palette (pages, actions, "Subir o Hades" (start Hades) and "Atualizar o Hades" (update
 Hades), the page tour and plugin commands), the run sheets with a live log, and a guided tour of each page, with sample
 data where the page may be empty. The pages are: Visão geral (overview), Branch e PRs (branch and PRs), Loop,
 Orquestração (orchestration), Revisões (reviews), Fila de gates (gate queue), Consumo (usage), Claude (chat and
 terminal mode), Herdr (interactive terminals and agents), Execuções (runs), Logs, Notificações (notifications), Acesso
 remoto (remote access), Plugins, Extensões (extensions), Qualidade (quality), Configurações (settings), Onboarding and
-Documentação (documentation). The tools linked into the binary (Moirai, Thanatos, Caronte, Cerberus and Minos) open
-inside the window, each in its own rail group. Argos opens as a separate process (`argos-app`). On the Revisões page,
+Documentação (documentation). The tools linked into the binary (Moirai, Thanatos, Caronte, Cerberus, Minos and Argos)
+open inside the window, each in its own rail group. Embedded Argos talks to the same supervisor (`argos serve`) as its
+own window and CLI, follows the panel's theme, is dropped when you leave it, and "Abrir o Argos em janela própria" in
+the palette opens `argos-app` on its own. On the Revisões page,
 the review loop starts from the panel with all the options of `hades review --loop` (validated with the CLI rules, with
 a preview of the command and a simulation of one round through `--dry-run`). It runs in a panel job that outlives the
 app, and the page shows the options it started with, the log and the stop control.
@@ -33,7 +35,8 @@ of the widget APK through the browser.
 Dependencies besides `hades-core`, Hades-UI and gpui: in the core, `minos-core` (the plan page in Orquestração),
 `moirai-core` (the Consumo cards), `qrcode` (the QR code of the ntfy topic), `sha2` and `getrandom` (the access key and
 the widget token). In the app, `portable-pty` and `vt100` (the Herdr terminals and Claude's terminal mode) and the
-linked tools (`moirai-app`, `thanatos-app`, `caronte-app`, `cerberus-app`, `minos-app`, each behind a feature).
+linked tools (`moirai-app`, `thanatos-app`, `caronte-app`, `cerberus-app`, `minos-app`, `argos-app`, each behind a
+feature).
 
 ## How to run
 
@@ -75,3 +78,9 @@ fixtures. The CI `parity` job runs the matrix against the Hades-Skill sha pinned
 ## License
 
 MIT.
+
+The panel's code is MIT. The binary built with the `argos` feature (on by default) includes Argos, which is GPL-3.0-or-later, so that binary is distributed under the GPL. To build without Argos and keep the other default tools:
+
+```sh
+cargo build --release -p hades-panel-app --no-default-features --features moirai,thanatos,caronte,cerberus,minos
+```

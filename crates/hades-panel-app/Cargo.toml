@@ -29,14 +29,16 @@ thanatos-app = { workspace = true, optional = true }
 caronte-app = { workspace = true, optional = true }
 cerberus-app = { workspace = true, optional = true }
 minos-app = { workspace = true, optional = true }
+argos-app = { workspace = true, optional = true }
 
 [features]
-default = ["moirai", "thanatos", "caronte", "cerberus", "minos"]
+default = ["moirai", "thanatos", "caronte", "cerberus", "minos", "argos"]
 moirai = ["dep:moirai-app"]
 thanatos = ["dep:thanatos-app"]
 caronte = ["dep:caronte-app"]
 cerberus = ["dep:cerberus-app"]
 minos = ["dep:minos-app"]
+argos = ["dep:argos-app"]
 
 [lints]
 workspace = true

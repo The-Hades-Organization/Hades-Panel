@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/*"]
 
 [workspace.package]
-version = "0.3.0"
+version = "0.4.0"
 edition = "2024"
 license = "MIT"
 repository = "https://github.com/The-Hades-Organization/Hades-Panel"
@@ -22,6 +22,7 @@ thanatos-app = { git = "https://github.com/The-Hades-Organization/Thanatos", tag
 caronte-app = { git = "https://github.com/The-Hades-Organization/Caronte", tag = "v0.2.0" }
 cerberus-app = { git = "https://github.com/The-Hades-Organization/Cerberus", tag = "v0.3.0" }
 minos-app = { git = "https://github.com/The-Hades-Organization/Minos", tag = "v0.2.2" }
+argos-app = { git = "https://github.com/The-Hades-Organization/Argos", tag = "v1.1.0" }
 
 [workspace.lints.rust]
 unsafe_code = "deny"

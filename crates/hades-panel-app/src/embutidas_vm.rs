@@ -98,6 +98,15 @@ pub fn item<'a>(
         .find(|i| i.ferramenta == ferramenta && i.tela == tela)
 }
 
+/// A tela do primeiro item do trilho da ferramenta `ferramenta`, se ela estiver ligada.
+pub fn primeira_tela(grupos: &[GrupoFerramenta], ferramenta: &str) -> Option<&'static str> {
+    grupos
+        .iter()
+        .flat_map(|g| g.itens.iter())
+        .find(|i| i.ferramenta == ferramenta)
+        .map(|i| i.tela)
+}
+
 /// Itens da paleta Ctrl K: as telas de cada ferramenta (grupo com o título dela) e os comandos dela (grupo
 /// "<Ferramenta> · <grupo do comando>"), com descrição e atalho.
 pub fn itens_paleta(ligadas: &[Ligada]) -> Vec<PaletteItem> {

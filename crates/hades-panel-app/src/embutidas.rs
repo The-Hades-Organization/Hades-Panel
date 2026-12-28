@@ -19,15 +19,25 @@ pub trait Aberta {
     /// Troca a tela desenhada.
     fn ir(&self, tela: &'static str, cx: &mut App);
     fn executar(&self, comando: &str, window: &mut Window, cx: &mut App);
+    /// A tela desenhada agora: a que o painel pediu ou, numa ferramenta que anda sozinha (o Argos), aquela a que ela
+    /// foi. O trilho destaca esta.
+    fn tela(&self, cx: &App) -> &'static str;
 }
 
 type Abrir = fn(Env, PathBuf, &'static str, &mut Window, &mut App) -> Rc<dyn Aberta>;
+
+/// Em que tela a view está, para a ferramenta que troca de tela sozinha. O contrato da Hades-UI não diz; cada
+/// ferramenta que sabe ganha a sua função aqui.
+type TelaAtual<T> = fn(&T, &App) -> &'static str;
 
 /// Uma ferramenta linkada: o contrato e como abrir a view dela.
 #[derive(Clone, Copy)]
 pub struct Registro {
     pub ligada: Ligada,
     pub abrir: Abrir,
+    /// A view é solta quando o corpo sai da ferramenta (o Argos: a conexão com o supervisor e o relógio de quadros
+    /// não ficam rodando por trás). As outras seguem vivas ao trocar de página.
+    pub solta_ao_sair: bool,
 }
 
 #[cfg_attr(
@@ -36,7 +46,8 @@ pub struct Registro {
         feature = "cerberus",
         feature = "minos",
         feature = "thanatos",
-        feature = "caronte"
+        feature = "caronte",
+        feature = "argos"
     )),
     allow(dead_code)
 )]
@@ -50,10 +61,12 @@ where
             telas,
         },
         abrir: abrir::<T>,
+        solta_ao_sair: false,
     }
 }
 
-/// As ferramentas linkadas, na ordem do trilho do painel web (`app.tsx:674`, com Moirai e Minos).
+/// As ferramentas linkadas, na ordem do trilho do painel web (`app.tsx:674`, com Moirai e Minos). O Argos vem por
+/// último: os rótulos das outras ("Histórico") não mudam por causa dele.
 #[allow(clippy::vec_init_then_push)]
 pub fn registros() -> Vec<Registro> {
     #[allow(unused_mut)]
@@ -74,6 +87,12 @@ pub fn registros() -> Vec<Registro> {
     out.push(registro::<caronte_app::CaronteView>(caronte_app::telas(
         OPCOES,
     )));
+    #[cfg(feature = "argos")]
+    out.push(Registro {
+        abrir: abrir_argos,
+        solta_ao_sair: true,
+        ..registro::<argos_app::EmbeddedArgos>(argos_app::embed::telas(OPCOES))
+    });
     out
 }
 
@@ -97,6 +116,25 @@ pub struct Moldura<T: FerramentaEmbutida> {
     tela: &'static str,
 }
 
+/// O Argos anda sozinho entre as telas dele (o "ver histórico" da coluna): a moldura segue para o trilho acompanhar.
+#[cfg(feature = "argos")]
+fn abrir_argos(
+    env: Env,
+    cwd: PathBuf,
+    tela: &'static str,
+    window: &mut Window,
+    cx: &mut App,
+) -> Rc<dyn Aberta> {
+    abrir_com::<argos_app::EmbeddedArgos>(
+        env,
+        cwd,
+        tela,
+        Some(|v, cx| v.current_screen(cx)),
+        window,
+        cx,
+    )
+}
+
 impl<T: FerramentaEmbutida> Render for Moldura<T> {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let tela = self.tela;
@@ -111,7 +149,8 @@ impl<T: FerramentaEmbutida> Render for Moldura<T> {
         feature = "cerberus",
         feature = "minos",
         feature = "thanatos",
-        feature = "caronte"
+        feature = "caronte",
+        feature = "argos"
     )),
     allow(dead_code)
 )]
@@ -125,9 +164,40 @@ fn abrir<T>(
 where
     T: FerramentaEmbutida<Ambiente = (Env, PathBuf)>,
 {
+    abrir_com::<T>(env, cwd, tela, None, window, cx)
+}
+
+#[cfg_attr(
+    not(any(
+        feature = "moirai",
+        feature = "cerberus",
+        feature = "minos",
+        feature = "thanatos",
+        feature = "caronte",
+        feature = "argos"
+    )),
+    allow(dead_code)
+)]
+fn abrir_com<T>(
+    env: Env,
+    cwd: PathBuf,
+    tela: &'static str,
+    atual: Option<TelaAtual<T>>,
+    window: &mut Window,
+    cx: &mut App,
+) -> Rc<dyn Aberta>
+where
+    T: FerramentaEmbutida<Ambiente = (Env, PathBuf)>,
+{
     let moldura = cx.new(|cx| {
         let view = cx.new(|cx| T::embutida((env, cwd), Some(tela), OPCOES, window, cx));
-        cx.observe(&view, |_, _, cx| cx.notify()).detach();
+        cx.observe(&view, move |m: &mut Moldura<T>, view, cx| {
+            if let Some(atual) = atual {
+                m.tela = atual(view.read(cx), cx);
+            }
+            cx.notify();
+        })
+        .detach();
         Moldura { view, tela }
     });
     Rc::new(moldura)
@@ -149,6 +219,10 @@ impl<T: FerramentaEmbutida> Aberta for Entity<Moldura<T>> {
         let view = self.read(cx).view.clone();
         view.update(cx, |v, cx| v.executar(comando, window, cx));
     }
+
+    fn tela(&self, cx: &App) -> &'static str {
+        self.read(cx).tela
+    }
 }
 
 #[cfg(test)]
@@ -168,22 +242,43 @@ mod tests {
             ("minos", cfg!(feature = "minos")),
             ("thanatos", cfg!(feature = "thanatos")),
             ("caronte", cfg!(feature = "caronte")),
+            ("argos", cfg!(feature = "argos")),
         ] {
             assert_eq!(ids.contains(&id), ligada, "{id}");
         }
     }
 
+    /// Ferramentas cujas Configurações o painel não absorve: integradas, mostram as mesmas telas, a delas inclusive
+    /// (as Configurações do Argos: tema travado no do painel, idioma, coordenador, limite de custo, movimento).
+    const CONFIGURACOES_PROPRIAS: &[&str] = &["argos"];
+
     #[test]
     fn integrado_nao_traz_as_configuracoes_da_ferramenta() {
         for l in ligadas() {
             assert!(!l.telas.is_empty(), "{}", l.info.id);
+            assert!(l.info.ids_repetidos().is_empty(), "{}", l.info.id);
+            if CONFIGURACOES_PROPRIAS.contains(&l.info.id) {
+                assert_eq!(l.telas, l.info.telas, "{}", l.info.id);
+                continue;
+            }
             assert!(l.telas.len() < l.info.telas.len(), "{}", l.info.id);
             assert!(
                 l.telas.iter().all(|t| !t.rotulo.starts_with("Config")),
                 "{}",
                 l.info.id
             );
-            assert!(l.info.ids_repetidos().is_empty(), "{}", l.info.id);
+        }
+    }
+
+    #[test]
+    fn so_o_argos_e_solto_ao_sair() {
+        for r in registros() {
+            assert_eq!(
+                r.solta_ao_sair,
+                r.ligada.info.id == "argos",
+                "{}",
+                r.ligada.info.id
+            );
         }
     }
 }
