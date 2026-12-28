@@ -19,9 +19,16 @@ pub trait Aberta {
     /// Troca a tela desenhada.
     fn ir(&self, tela: &'static str, cx: &mut App);
     fn executar(&self, comando: &str, window: &mut Window, cx: &mut App);
+    /// A tela desenhada agora: a que o painel pediu ou, numa ferramenta que anda sozinha (o Argos), aquela a que ela
+    /// foi. O trilho destaca esta.
+    fn tela(&self, cx: &App) -> &'static str;
 }
 
 type Abrir = fn(Env, PathBuf, &'static str, &mut Window, &mut App) -> Rc<dyn Aberta>;
+
+/// Em que tela a view está, para a ferramenta que troca de tela sozinha. O contrato da Hades-UI não diz; cada
+/// ferramenta que sabe ganha a sua função aqui.
+type TelaAtual<T> = fn(&T, &App) -> &'static str;
 
 /// Uma ferramenta linkada: o contrato e como abrir a view dela.
 #[derive(Clone, Copy)]
@@ -82,6 +89,7 @@ pub fn registros() -> Vec<Registro> {
     )));
     #[cfg(feature = "argos")]
     out.push(Registro {
+        abrir: abrir_argos,
         solta_ao_sair: true,
         ..registro::<argos_app::EmbeddedArgos>(argos_app::embed::telas(OPCOES))
     });
@@ -106,6 +114,25 @@ pub fn ligadas() -> Vec<Ligada> {
 pub struct Moldura<T: FerramentaEmbutida> {
     view: Entity<T>,
     tela: &'static str,
+}
+
+/// O Argos anda sozinho entre as telas dele (o "ver histórico" da coluna): a moldura segue para o trilho acompanhar.
+#[cfg(feature = "argos")]
+fn abrir_argos(
+    env: Env,
+    cwd: PathBuf,
+    tela: &'static str,
+    window: &mut Window,
+    cx: &mut App,
+) -> Rc<dyn Aberta> {
+    abrir_com::<argos_app::EmbeddedArgos>(
+        env,
+        cwd,
+        tela,
+        Some(|v, cx| v.current_screen(cx)),
+        window,
+        cx,
+    )
 }
 
 impl<T: FerramentaEmbutida> Render for Moldura<T> {
@@ -137,9 +164,40 @@ fn abrir<T>(
 where
     T: FerramentaEmbutida<Ambiente = (Env, PathBuf)>,
 {
+    abrir_com::<T>(env, cwd, tela, None, window, cx)
+}
+
+#[cfg_attr(
+    not(any(
+        feature = "moirai",
+        feature = "cerberus",
+        feature = "minos",
+        feature = "thanatos",
+        feature = "caronte",
+        feature = "argos"
+    )),
+    allow(dead_code)
+)]
+fn abrir_com<T>(
+    env: Env,
+    cwd: PathBuf,
+    tela: &'static str,
+    atual: Option<TelaAtual<T>>,
+    window: &mut Window,
+    cx: &mut App,
+) -> Rc<dyn Aberta>
+where
+    T: FerramentaEmbutida<Ambiente = (Env, PathBuf)>,
+{
     let moldura = cx.new(|cx| {
         let view = cx.new(|cx| T::embutida((env, cwd), Some(tela), OPCOES, window, cx));
-        cx.observe(&view, |_, _, cx| cx.notify()).detach();
+        cx.observe(&view, move |m: &mut Moldura<T>, view, cx| {
+            if let Some(atual) = atual {
+                m.tela = atual(view.read(cx), cx);
+            }
+            cx.notify();
+        })
+        .detach();
         Moldura { view, tela }
     });
     Rc::new(moldura)
@@ -160,6 +218,10 @@ impl<T: FerramentaEmbutida> Aberta for Entity<Moldura<T>> {
     fn executar(&self, comando: &str, window: &mut Window, cx: &mut App) {
         let view = self.read(cx).view.clone();
         view.update(cx, |v, cx| v.executar(comando, window, cx));
+    }
+
+    fn tela(&self, cx: &App) -> &'static str {
+        self.read(cx).tela
     }
 }
 

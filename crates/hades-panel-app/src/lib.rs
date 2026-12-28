@@ -349,6 +349,19 @@ impl PanelView {
         }
     }
 
+    /// A ferramenta no corpo pode ter ido sozinha para outra tela dela (o Argos, pelo "ver histórico" da coluna): o
+    /// trilho passa a destacar essa.
+    fn seguir_a_ferramenta(&mut self, cx: &App) {
+        if let Some((f, t)) = self.ferramenta
+            && let Some((_, a)) = self.abertas.iter().find(|(id, _)| *id == f)
+        {
+            let agora = a.tela(cx);
+            if agora != t {
+                self.ferramenta = Some((f, agora));
+            }
+        }
+    }
+
     /// Procura o `argos-app` (e, sem ele, o link do canvas web) no executor de fundo.
     fn consultar_argos(&mut self, cx: &mut Context<Self>) {
         cx.spawn(async move |this, cx| {
@@ -931,6 +944,7 @@ impl Render for PanelView {
         if std::mem::take(&mut self.refocar) && window.focused(cx).is_none() {
             window.focus(&self.foco, cx);
         }
+        self.seguir_a_ferramenta(cx);
         let p = palette(cx);
         let rail = self.rail(cx);
         let corpo = self.corpo(cx);
