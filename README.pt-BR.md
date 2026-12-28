@@ -5,14 +5,15 @@
 O painel do Hades como app nativo em Rust, com [gpui](https://www.gpui.rs) e o Hades-UI. Lê os mesmos arquivos que o
 painel web e não depende dele estar no ar.
 
-**Estado:** todas as páginas e ações do painel web são nativas, menos o Argos. O app tem a casca com o trilho em
+**Estado:** todas as páginas e ações do painel web são nativas. O app tem a casca com o trilho em
 grupos, a barra de estado, a paleta Ctrl K (páginas, ações, Subir e Atualizar o Hades, tour da página e comandos do
 plugin), as folhas de execução com log ao vivo e o tour guiado de cada página, com dados de exemplo onde a página
 pode estar vazia. As páginas: Visão geral, Branch e PRs, Loop, Orquestração, Revisões, Fila de gates, Consumo, Claude
 (chat e modo terminal), Herdr (terminais interativos e agentes), Execuções, Logs, Notificações, Acesso remoto,
 Plugins, Extensões, Qualidade, Configurações, Onboarding e Documentação. As ferramentas linkadas no binário (Moirai,
-Thanatos, Caronte, Cerberus e Minos) abrem dentro da janela, cada uma no seu grupo do trilho; o Argos abre como
-processo à parte (`argos-app`). Na página Revisões, o loop de revisão sobe pelo painel com todas as opções do
+Thanatos, Caronte, Cerberus, Minos e Argos) abrem dentro da janela, cada uma no seu grupo do trilho. O Argos embutido
+fala com o mesmo supervisor (`argos serve`) da janela própria e da CLI, segue o tema do painel e é solto ao sair dele;
+"Abrir o Argos em janela própria", na paleta, abre o `argos-app` à parte. Na página Revisões, o loop de revisão sobe pelo painel com todas as opções do
 `hades review --loop` (validadas com as regras do CLI, com a prévia do comando e a simulação de uma rodada por
 `--dry-run`), roda num job do painel que sobrevive ao app e mostra com que opções subiu, o log e a parada.
 
@@ -30,7 +31,8 @@ os dados das rotas e as ações do plugin e abre a página no web) e o download 
 Dependências além do `hades-core`, do Hades-UI e do gpui: no core, `minos-core` (página do plano na Orquestração),
 `moirai-core` (cartões do Consumo), `qrcode` (QR do tópico do ntfy), `sha2` e `getrandom` (chave de acesso e token do
 widget); no app, `portable-pty` e `vt100` (os terminais do Herdr e o modo terminal do Claude) e as ferramentas linkadas
-(`moirai-app`, `thanatos-app`, `caronte-app`, `cerberus-app`, `minos-app`, cada uma atrás de uma feature).
+(`moirai-app`, `thanatos-app`, `caronte-app`, `cerberus-app`, `minos-app`, `argos-app`, cada uma atrás de uma
+feature).
 
 ## Como rodar
 
