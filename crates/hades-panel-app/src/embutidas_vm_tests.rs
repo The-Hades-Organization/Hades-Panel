@@ -141,3 +141,11 @@ fn destino_volta_do_id_da_paleta() {
     assert_eq!(destino("ir:loop"), None);
     assert_eq!(destino("tela:sem-barra"), None);
 }
+
+#[test]
+fn primeira_tela_da_ferramenta_ligada() {
+    let g = grupos(&[A, B], &[]);
+    assert_eq!(primeira_tela(&g, "alfa"), Some("fila"));
+    assert_eq!(primeira_tela(&g, "beta"), Some("hist"));
+    assert_eq!(primeira_tela(&g, "argos"), None);
+}
