@@ -78,3 +78,9 @@ fixtures. The CI `parity` job runs the matrix against the Hades-Skill sha pinned
 ## License
 
 MIT.
+
+The panel's code is MIT. The binary built with the `argos` feature (on by default) includes Argos, which is GPL-3.0-or-later, so that binary is distributed under the GPL. To build without Argos and keep the other default tools:
+
+```sh
+cargo build --release -p hades-panel-app --no-default-features --features moirai,thanatos,caronte,cerberus,minos
+```

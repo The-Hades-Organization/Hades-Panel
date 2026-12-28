@@ -74,3 +74,9 @@ O `hades-panel-app` nos temas claro e escuro. Os dados são fictícios, montados
 ## Licença
 
 MIT.
+
+O código do painel é MIT. O binário compilado com a feature `argos` (padrão) inclui o Argos, que é GPL-3.0-or-later, e por isso é distribuído sob a GPL. Para compilar sem o Argos e manter as outras ferramentas padrão:
+
+```sh
+cargo build --release -p hades-panel-app --no-default-features --features moirai,thanatos,caronte,cerberus,minos
+```
