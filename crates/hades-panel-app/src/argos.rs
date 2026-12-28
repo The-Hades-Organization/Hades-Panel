@@ -1,25 +1,30 @@
-//! O Argos fica fora do binário (plano F5 painel §2.5): o estado vem de `argos-app --json` e o botão abre a janela
-//! dele como processo. Sem o binário no PATH, a página diz "não instalado" e dá o link do canvas no painel web.
+//! O Argos no painel. Com a feature `argos`, a view dele entra embutida como as outras ferramentas (`embutidas`),
+//! sobre o supervisor compartilhado (`argos serve`); a página fixa "Argos" do trilho leva às telas dele. Sem a
+//! feature, a página diz como abrir o Argos: a janela própria (`argos-app` no `PATH`) ou o canvas no painel web.
+//! Nos dois casos, "Abrir em janela própria" abre o `argos-app` como processo à parte.
 
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-use serde_json::Value;
-
 pub const BINARIO: &str = "argos-app";
+
+/// Id do Argos entre as ferramentas embutidas (`argos_app::embed::ID`).
+pub const ID: &str = "argos";
+
+/// Id do item da paleta que abre a janela própria.
+pub const ITEM_JANELA: &str = "argos:janela";
 
 /// Rota do canvas no painel web (`route` de `kit/panel/ui/app.tsx:712`, página `argos`).
 pub const ROTA_WEB: &str = "#/argos";
 
+/// O que a página sem o Argos embutido mostra, lido no executor de fundo.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Estado {
-    NaoInstalado,
-    /// Instalado, mas sem `--json` nesta versão (ou a saída não é um objeto JSON).
-    SemEstado,
-    /// Os campos de primeiro nível com valor simples, na ordem da saída.
-    Campos(Vec<(String, String)>),
-    Falhou(String),
+    /// `argos-app` no `PATH`: dá para abrir a janela própria.
+    Instalado,
+    /// Sem `argos-app`; o link do canvas no painel web.
+    NaoInstalado(String),
 }
 
 /// `argos-app` no `PATH`, como o shell o acharia.
@@ -35,77 +40,15 @@ fn executavel(p: &Path) -> bool {
         .is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
 }
 
-/// O estado a partir do código de saída e da saída de `argos-app --json`.
-pub fn estado_de(rc: Option<i32>, saida: &str) -> Estado {
-    if rc != Some(0) {
-        return Estado::SemEstado;
-    }
-    let Ok(Value::Object(m)) = serde_json::from_str::<Value>(saida.trim()) else {
-        return Estado::SemEstado;
-    };
-    let campos = m
-        .iter()
-        .filter_map(|(k, v)| {
-            let t = match v {
-                Value::String(s) => s.clone(),
-                Value::Number(n) => n.to_string(),
-                Value::Bool(b) => if *b { "sim" } else { "não" }.to_owned(),
-                Value::Array(a) => a.len().to_string(),
-                _ => return None,
-            };
-            Some((k.clone(), t))
-        })
-        .collect();
-    Estado::Campos(campos)
-}
-
-/// Quanto o `argos-app --json` tem para responder: versão sem `--json` ignora a flag e abre a janela, que nunca sai.
-const PRAZO_JSON: std::time::Duration = std::time::Duration::from_secs(3);
-
-/// Roda `argos-app --json`; passado o [`PRAZO_JSON`], mata o processo e fica em [`Estado::SemEstado`]. Bloqueia: chame
-/// no executor de fundo.
+/// Procura o `argos-app` e, sem ele, a URL do painel web. Bloqueia: chame no executor de fundo.
 pub fn consultar() -> Estado {
-    let Some(bin) = achar(std::env::var_os("PATH").as_deref()) else {
-        return Estado::NaoInstalado;
-    };
-    let mut filho = match Command::new(bin)
-        .arg("--json")
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-    {
-        Ok(f) => f,
-        Err(e) => return Estado::Falhou(e.to_string()),
-    };
-    // a saída é lida numa thread, para o pipe cheio não travar o filho enquanto o prazo corre
-    let leitor = filho.stdout.take().map(|mut o| {
-        std::thread::spawn(move || {
-            let mut s = String::new();
-            let _ = std::io::Read::read_to_string(&mut o, &mut s);
-            s
-        })
-    });
-    let inicio = std::time::Instant::now();
-    let rc = loop {
-        match filho.try_wait() {
-            Ok(Some(st)) => break st.code(),
-            Ok(None) if inicio.elapsed() < PRAZO_JSON => {
-                std::thread::sleep(std::time::Duration::from_millis(50));
-            }
-            Ok(None) => {
-                let _ = filho.kill();
-                let _ = filho.wait();
-                return Estado::SemEstado;
-            }
-            Err(e) => return Estado::Falhou(e.to_string()),
-        }
-    };
-    let saida = leitor.and_then(|t| t.join().ok()).unwrap_or_default();
-    estado_de(rc, &saida)
+    match achar(std::env::var_os("PATH").as_deref()) {
+        Some(_) => Estado::Instalado,
+        None => Estado::NaoInstalado(link_canvas(url_painel().as_deref())),
+    }
 }
 
-/// Abre a janela do Argos num processo à parte.
+/// Abre a janela do Argos num processo à parte (ela fala com o mesmo supervisor).
 pub fn abrir_janela() -> Result<(), String> {
     let bin = achar(std::env::var_os("PATH").as_deref())
         .ok_or_else(|| format!("{BINARIO} não está no PATH"))?;
@@ -163,30 +106,6 @@ mod tests {
     }
 
     #[test]
-    fn estado_le_os_campos_simples() {
-        let e = estado_de(
-            Some(0),
-            r#"{"canvas":"default","agentes":[1,2,3],"vivo":true,"n":4,"x":{"a":1}}"#,
-        );
-        assert_eq!(
-            e,
-            Estado::Campos(vec![
-                ("canvas".into(), "default".into()),
-                ("agentes".into(), "3".into()),
-                ("vivo".into(), "sim".into()),
-                ("n".into(), "4".into()),
-            ])
-        );
-    }
-
-    #[test]
-    fn versao_sem_json_fica_sem_estado() {
-        assert_eq!(estado_de(Some(2), ""), Estado::SemEstado);
-        assert_eq!(estado_de(Some(0), "Uso: argos-app"), Estado::SemEstado);
-        assert_eq!(estado_de(Some(0), "[1]"), Estado::SemEstado);
-    }
-
-    #[test]
     fn link_do_canvas_web() {
         assert_eq!(
             link_canvas(Some("http://127.0.0.1:21220/\n")),
@@ -194,5 +113,11 @@ mod tests {
         );
         assert!(link_canvas(None).contains("hades panel service url"));
         assert!(link_canvas(Some("erro")).contains("hades panel service url"));
+    }
+
+    #[cfg(feature = "argos")]
+    #[test]
+    fn id_bate_com_o_do_argos() {
+        assert_eq!(ID, argos_app::embed::ID);
     }
 }

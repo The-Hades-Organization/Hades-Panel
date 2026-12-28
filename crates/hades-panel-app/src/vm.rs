@@ -37,8 +37,8 @@ pub const ARGOS: &str = "argos";
 /// Título do grupo do trilho depois do qual entram os grupos das ferramentas embutidas.
 pub const FERRAMENTAS: &str = "Ferramentas";
 
-/// Grupos do trilho (`CORE_GROUPS` de `kit/panel/ui/app.tsx:662-668`), com Ferramentas no lugar de "Hades": o Argos,
-/// por processo, e depois dele um grupo por ferramenta linkada (`embutidas_vm::grupos`, plano F5 painel §6). Rótulos e descrições vêm do `CORE_NAV` (`app.tsx:637-661`).
+/// Grupos do trilho (`CORE_GROUPS` de `kit/panel/ui/app.tsx:662-668`), com Ferramentas no lugar de "Hades": o Argos
+/// (com ele embutido, o item dá lugar ao grupo dele) e depois dele um grupo por ferramenta linkada (`embutidas_vm::grupos`, plano F5 painel §6). Rótulos e descrições vêm do `CORE_NAV` (`app.tsx:637-661`).
 pub const GRUPOS: &[(&str, &[Pagina])] = &[
     (
         "Ambiente",

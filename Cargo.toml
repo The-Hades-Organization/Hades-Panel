@@ -22,6 +22,9 @@ thanatos-app = { git = "https://github.com/The-Hades-Organization/Thanatos", tag
 caronte-app = { git = "https://github.com/The-Hades-Organization/Caronte", tag = "v0.2.0" }
 cerberus-app = { git = "https://github.com/The-Hades-Organization/Cerberus", tag = "v0.3.0" }
 minos-app = { git = "https://github.com/The-Hades-Organization/Minos", tag = "v0.2.2" }
+# TEMPORARY: o argos-app pelo worktree local da branch feat/embutir do Argos, só para desenvolver. Antes do merge,
+# trocar pela tag publicada: argos-app = { git = "https://github.com/The-Hades-Organization/Argos", tag = "vX.Y.Z" }
+argos-app = { path = "../../../Argos/.worktrees/embutir/crates/argos-app" }
 
 [workspace.lints.rust]
 unsafe_code = "deny"

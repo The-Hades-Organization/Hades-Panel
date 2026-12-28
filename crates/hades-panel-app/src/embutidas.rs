@@ -28,6 +28,9 @@ type Abrir = fn(Env, PathBuf, &'static str, &mut Window, &mut App) -> Rc<dyn Abe
 pub struct Registro {
     pub ligada: Ligada,
     pub abrir: Abrir,
+    /// A view é solta quando o corpo sai da ferramenta (o Argos: a conexão com o supervisor e o relógio de quadros
+    /// não ficam rodando por trás). As outras seguem vivas ao trocar de página.
+    pub solta_ao_sair: bool,
 }
 
 #[cfg_attr(
@@ -36,7 +39,8 @@ pub struct Registro {
         feature = "cerberus",
         feature = "minos",
         feature = "thanatos",
-        feature = "caronte"
+        feature = "caronte",
+        feature = "argos"
     )),
     allow(dead_code)
 )]
@@ -50,10 +54,12 @@ where
             telas,
         },
         abrir: abrir::<T>,
+        solta_ao_sair: false,
     }
 }
 
-/// As ferramentas linkadas, na ordem do trilho do painel web (`app.tsx:674`, com Moirai e Minos).
+/// As ferramentas linkadas, na ordem do trilho do painel web (`app.tsx:674`, com Moirai e Minos). O Argos vem por
+/// último: os rótulos das outras ("Histórico") não mudam por causa dele.
 #[allow(clippy::vec_init_then_push)]
 pub fn registros() -> Vec<Registro> {
     #[allow(unused_mut)]
@@ -74,6 +80,11 @@ pub fn registros() -> Vec<Registro> {
     out.push(registro::<caronte_app::CaronteView>(caronte_app::telas(
         OPCOES,
     )));
+    #[cfg(feature = "argos")]
+    out.push(Registro {
+        solta_ao_sair: true,
+        ..registro::<argos_app::EmbeddedArgos>(argos_app::embed::telas(OPCOES))
+    });
     out
 }
 
@@ -111,7 +122,8 @@ impl<T: FerramentaEmbutida> Render for Moldura<T> {
         feature = "cerberus",
         feature = "minos",
         feature = "thanatos",
-        feature = "caronte"
+        feature = "caronte",
+        feature = "argos"
     )),
     allow(dead_code)
 )]
@@ -168,22 +180,43 @@ mod tests {
             ("minos", cfg!(feature = "minos")),
             ("thanatos", cfg!(feature = "thanatos")),
             ("caronte", cfg!(feature = "caronte")),
+            ("argos", cfg!(feature = "argos")),
         ] {
             assert_eq!(ids.contains(&id), ligada, "{id}");
         }
     }
 
+    /// Ferramentas cujas Configurações o painel não absorve: integradas, mostram as mesmas telas, a delas inclusive
+    /// (as Configurações do Argos: tema travado no do painel, idioma, coordenador, limite de custo, movimento).
+    const CONFIGURACOES_PROPRIAS: &[&str] = &["argos"];
+
     #[test]
     fn integrado_nao_traz_as_configuracoes_da_ferramenta() {
         for l in ligadas() {
             assert!(!l.telas.is_empty(), "{}", l.info.id);
+            assert!(l.info.ids_repetidos().is_empty(), "{}", l.info.id);
+            if CONFIGURACOES_PROPRIAS.contains(&l.info.id) {
+                assert_eq!(l.telas, l.info.telas, "{}", l.info.id);
+                continue;
+            }
             assert!(l.telas.len() < l.info.telas.len(), "{}", l.info.id);
             assert!(
                 l.telas.iter().all(|t| !t.rotulo.starts_with("Config")),
                 "{}",
                 l.info.id
             );
-            assert!(l.info.ids_repetidos().is_empty(), "{}", l.info.id);
+        }
+    }
+
+    #[test]
+    fn so_o_argos_e_solto_ao_sair() {
+        for r in registros() {
+            assert_eq!(
+                r.solta_ao_sair,
+                r.ligada.info.id == "argos",
+                "{}",
+                r.ligada.info.id
+            );
         }
     }
 }

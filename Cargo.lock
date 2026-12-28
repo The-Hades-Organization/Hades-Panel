@@ -240,6 +240,46 @@ dependencies = [
 ]
 
 [[package]]
+name = "argos-app"
+version = "1.0.1"
+dependencies = [
+ "argos-core",
+ "argos-sessao",
+ "chrono",
+ "futures",
+ "gpui-component",
+ "gpui-pre",
+ "gpui-pre-platform",
+ "hades-core",
+ "hades-ui",
+ "serde_json",
+ "vt100",
+]
+
+[[package]]
+name = "argos-core"
+version = "1.0.1"
+dependencies = [
+ "base64 0.22.1",
+ "hades-core",
+ "regex",
+ "rustix",
+ "serde",
+ "serde_ignored",
+ "serde_json",
+ "toml 1.2.2+spec-1.1.0",
+ "uuid",
+]
+
+[[package]]
+name = "argos-sessao"
+version = "1.0.1"
+dependencies = [
+ "argos-core",
+ "hades-core",
+]
+
+[[package]]
 name = "arraydeque"
 version = "0.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2789,6 +2829,7 @@ dependencies = [
 name = "hades-panel-app"
 version = "0.3.0"
 dependencies = [
+ "argos-app",
  "caronte-app",
  "cerberus-app",
  "gpui-component",
@@ -6077,6 +6118,16 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.10",
+]
+
+[[package]]
+name = "serde_ignored"
+version = "0.1.14"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "115dffd5f3853e06e746965a20dcbae6ee747ae30b543d91b0e089668bb07798"
+dependencies = [
+ "serde",
+ "serde_core",
 ]
 
 [[package]]
