@@ -241,7 +241,8 @@ dependencies = [
 
 [[package]]
 name = "argos-app"
-version = "1.0.1"
+version = "1.1.0"
+source = "git+https://github.com/The-Hades-Organization/Argos?tag=v1.1.0#557662d1fa6882f8080119eba83317bb5bda088e"
 dependencies = [
  "argos-core",
  "argos-sessao",
@@ -258,7 +259,8 @@ dependencies = [
 
 [[package]]
 name = "argos-core"
-version = "1.0.1"
+version = "1.1.0"
+source = "git+https://github.com/The-Hades-Organization/Argos?tag=v1.1.0#557662d1fa6882f8080119eba83317bb5bda088e"
 dependencies = [
  "base64 0.22.1",
  "hades-core",
@@ -273,7 +275,8 @@ dependencies = [
 
 [[package]]
 name = "argos-sessao"
-version = "1.0.1"
+version = "1.1.0"
+source = "git+https://github.com/The-Hades-Organization/Argos?tag=v1.1.0#557662d1fa6882f8080119eba83317bb5bda088e"
 dependencies = [
  "argos-core",
  "hades-core",
@@ -2827,7 +2830,7 @@ dependencies = [
 
 [[package]]
 name = "hades-panel-app"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "argos-app",
  "caronte-app",
@@ -2849,7 +2852,7 @@ dependencies = [
 
 [[package]]
 name = "hades-panel-cli"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "hades-core",
  "hades-panel-core",
@@ -2858,7 +2861,7 @@ dependencies = [
 
 [[package]]
 name = "hades-panel-core"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "getrandom 0.3.4",
  "hades-core",
