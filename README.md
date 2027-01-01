@@ -24,6 +24,8 @@ Two things stay in the web panel only: the rendering of plugin pages and dialogs
 `panel/ui`; the app shows the route data and the plugin actions, and opens the page on the web) and the direct download
 of the widget APK through the browser.
 
+If this tool is useful to you, consider leaving a ⭐: it helps other people find it.
+
 ## Crates
 
 | Crate | What it does |

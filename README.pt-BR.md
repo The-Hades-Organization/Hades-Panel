@@ -20,6 +20,8 @@ fala com o mesmo supervisor (`argos serve`) da janela própria e da CLI, segue o
 Fica só no painel web: o desenho das páginas e diálogos de plugin (scripts React do `panel/ui` do plugin; o app mostra
 os dados das rotas e as ações do plugin e abre a página no web) e o download direto do APK do widget pelo navegador.
 
+Se esta ferramenta foi útil para você, considere deixar uma ⭐: ajuda outras pessoas a encontrá-la.
+
 ## Crates
 
 | Crate | O que faz |
